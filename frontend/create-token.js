@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const MAINNET_ID = 56n, MAINNET_HEX = "0x38";
 const RPC = "https://bsc-dataseed.bnbchain.org";
 const UINT256_MAX = (1n << 256n) - 1n;
+const METADATA_API = window.DEX_LAUNCHPAD_CONFIG?.metadataApiUrl || "";
 let wallet, provider, signer, account, artifact;
 document.querySelector(".network").textContent = "BNB Smart Chain 主网";
 function status(message, kind = "") { const n = $("status"); n.textContent = message; n.dataset.kind = kind; }
@@ -53,12 +54,51 @@ async function connectWallet() {
   $("create-button").disabled=false; $("create-button").textContent="直接部署代币";
   status("已连接 BNB 主网。当前钱包可以直接部署自定义代币。","success");
 }
+function validateProjectUrl(value, label) {
+  const raw=value.trim(); if(!raw) return "";
+  let u; try { u=new URL(raw); } catch { throw new Error(label+"必须是有效网址"); }
+  if(u.protocol!=="https:" || u.username || u.password) throw new Error(label+"必须使用 HTTPS");
+  return u.toString();
+}
+async function uploadLogo(file) {
+  if(!METADATA_API || !/^https:\/\//.test(METADATA_API)) throw new Error("项目资料服务尚未配置，暂不能提交 Logo。请先配置 Cloudflare Worker 地址。");
+  if(!file) throw new Error("请先上传代币 Logo");
+  if(file.size<1 || file.size>1024*1024) throw new Error("Logo 必须小于或等于 1 MB");
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type)) throw new Error("Logo 仅支持 PNG、JPG、WebP");
+  const form=new FormData(); form.append("logo",file);
+  const r=await fetch(METADATA_API.replace(/\/$/,"")+"/api/logo",{method:"POST",body:form});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok || !data.ok || !data.cid) throw new Error(data.error||"Logo 上传 IPFS 失败");
+  return data;
+}
+async function publishMetadata(v,address,logo) {
+  const payload={
+    name:v.name,symbol:v.symbol,description:$("project-description").value.trim(),
+    address,chainId:56,logoCid:logo.cid,
+    website:validateProjectUrl($("project-website").value,"官网"),
+    x:validateProjectUrl($("project-x").value,"X 链接"),
+    telegram:validateProjectUrl($("project-telegram").value,"Telegram 链接"),
+    discord:validateProjectUrl($("project-discord").value,"Discord 链接")
+  };
+  const r=await fetch(METADATA_API.replace(/\/$/,"")+"/api/metadata",{
+    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)
+  });
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok || !data.ok || !data.gatewayUrl) throw new Error(data.error||"项目资料发布失败");
+  return data;
+}
 async function deploy(event) {
   event.preventDefault(); $("create-button").disabled=true; $("result").hidden=true;
   try {
     if(!signer) await connectWallet();
     await ensureMainnet();
-    const v=validate(), a=await loadArtifact();
+    const v=validate();
+    const logoFile=$("token-logo").files?.[0];
+    for(const id of ["project-website","project-x","project-telegram","project-discord"]) validateProjectUrl($(id).value,id);
+    status("正在安全上传 Logo 至 IPFS…","pending");
+    const logo=await uploadLogo(logoFile);
+    $("logo-preview-status").textContent="Logo 已上传至 IPFS："+logo.cid;
+    const a=await loadArtifact();
     const factory=new ethers.ContractFactory(a.abi,a.bytecode.object,signer);
     const request=await factory.getDeployTransaction(v.name,v.symbol,v.supply,v.decimals,account);
     const estimate=await provider.estimateGas({...request,from:account});
@@ -85,7 +125,20 @@ async function deploy(event) {
     const p=document.createElement("p"); p.textContent="合约地址："+address;
     const t=document.createElement("p"); t.textContent="交易哈希："+tx.hash;
     result.append(h,p,t); addLink(result,"查看合约 ↗","https://bscscan.com/address/"+address); result.append(document.createTextNode(" · ")); addLink(result,"查看交易 ↗","https://bscscan.com/tx/"+tx.hash);
-    result.hidden=false; status("部署成功！"+ethers.formatUnits(total,decimals)+" 枚代币已铸造至 "+account,"success");
+    result.append(document.createElement("br"));
+    try {
+      status("代币已部署，正在发布官网、Logo 和社交资料…","pending");
+      const metadata=await publishMetadata(v,address,logo);
+      const m=document.createElement("p"); m.textContent="项目资料已发布至 IPFS："; result.append(m);
+      addLink(result,"查看代币元数据 ↗",metadata.gatewayUrl);
+      result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",logo.gatewayUrl);
+      const copy=document.createElement("p"); copy.textContent="Metadata URI："+metadata.ipfsUri; result.append(copy);
+      status("代币部署成功，Logo 与项目资料已发布。部分钱包/浏览器仍需单独提交收录申请。","success");
+    } catch(metadataError) {
+      const warning=document.createElement("p"); warning.textContent="代币已成功部署，但项目资料发布失败："+(metadataError?.message||"未知错误")+"。请保留合约地址，稍后重试资料发布。";
+      result.append(warning); status("代币已部署；Logo/项目资料尚未发布。","error");
+    }
+    result.hidden=false;
   } catch(e) { status(e?.shortMessage||e?.message||"部署失败","error"); }
   finally { $("create-button").disabled=!signer; }
 }
@@ -94,4 +147,4 @@ $("create-form").addEventListener("submit",deploy);
 try { wallet=getWallet(); wallet.on?.("accountsChanged",()=>location.reload()); wallet.on?.("chainChanged",()=>location.reload()); } catch {}
 $("creation-fee").textContent="0 BNB（直接部署，无 Factory 服务费）";
 $("create-button").disabled=true; $("create-button").textContent="连接钱包后直接部署";
-status("本页面直接部署 LaunchToken，无需部署 TokenFactory。请连接 OKX 钱包。");
+status(METADATA_API ? "本页面直接部署 LaunchToken，并在部署后发布项目资料。请连接 OKX 钱包。" : "项目资料服务尚未配置。请先完成 Cloudflare Worker 部署并设置 metadataApiUrl。");
