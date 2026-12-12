@@ -14,6 +14,7 @@ export default async function handler(req, res) {
     url.searchParams.set("client_id", clientId);
     url.searchParams.set("redirect_uri", callbackUrl(req));
     url.searchParams.set("state", state);
+    url.searchParams.set("scope", "offline_access");
     url.searchParams.set("code_challenge", challenge);
     url.searchParams.set("code_challenge_method", "S256");
     url.searchParams.set("allow_signup", "false");
