@@ -1,4 +1,4 @@
-import { getSession, send } from "./_github.js";
+import { getSession, send } from "../lib/github.js";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") return send(res, 405, { error: "Method Not Allowed" });
