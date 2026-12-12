@@ -115,3 +115,14 @@ footer a{color:#9bb5a5;font-weight:800}
 .theme-toggle{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted);font:600 10px var(--font);white-space:nowrap}
 .theme-toggle:hover{color:var(--green);border-color:var(--green)}
 @media(max-width:560px){.topbar-nav{gap:9px}.theme-toggle{padding:0 7px;font-size:9px}}
+
+.metadata-fields{grid-column:1/-1;display:grid;gap:13px;padding:17px;border:1px solid rgba(141,224,173,.2);border-radius:9px;background:rgba(7,21,15,.38)}
+.metadata-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.metadata-heading strong{font-size:12px;color:var(--green)}
+.metadata-heading span,.metadata-hint,.logo-field small{font-size:10px;color:var(--muted)}
+.metadata-fields textarea{width:100%;resize:vertical;min-height:76px;border:1px solid #2b4035;border-radius:7px;background:#091510;color:var(--text);padding:10px 12px;font:inherit;font-size:12px}
+.metadata-fields input[type=file]{height:auto;min-height:46px;padding:10px}
+.metadata-hint{margin:0;line-height:1.7}
+:root[data-theme="light"] .metadata-fields{background:#f7fbf8;border-color:#cfe2d4}
+:root[data-theme="light"] .metadata-fields textarea{background:#fff;color:#17271e;border-color:#cbdccf}
+@media(max-width:560px){.metadata-fields{grid-column:1;padding:13px}.metadata-heading{align-items:flex-start;flex-direction:column}.metadata-fields .field-row{grid-template-columns:1fr}}
