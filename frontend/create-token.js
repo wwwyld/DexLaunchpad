@@ -103,7 +103,7 @@ async function publishMetadata(v,address,logo,txHash,creator) {
     telegram:validateProjectUrl($("project-telegram").value,"Telegram 链接"),
     discord:validateProjectUrl($("project-discord").value,"Discord 链接")
   };
-  const api=METADATA_API.replace(/\\/$/,"");
+  const api=METADATA_API.replace(/\/$/,"");
   status("请在钱包中签署代币资料授权（不消耗 Gas）…","pending");
   const nonceResponse=await fetch(api+"/api/nonce",{
     method:"POST",headers:{"content-type":"application/json"},
