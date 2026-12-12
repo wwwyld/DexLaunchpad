@@ -74,20 +74,52 @@ async function uploadLogo(file) {
   if(!r.ok || !data.ok || !data.cid) throw new Error(data.error||"Logo 上传 IPFS 失败");
   return data;
 }
+function metadataAuthorizationMessage(input) {
+  return [
+    "DexLaunchpad Token Metadata Authorization",
+    "Version: 1",
+    "Chain ID: 56",
+    "Contract: " + input.address.toLowerCase(),
+    "Creator: " + input.creator.toLowerCase(),
+    "Deployment Transaction: " + input.txHash.toLowerCase(),
+    "Logo CID: " + input.logoCid,
+    "Name: " + input.name,
+    "Symbol: " + input.symbol,
+    "Description: " + input.description,
+    "Website: " + input.website,
+    "X: " + input.x,
+    "Telegram: " + input.telegram,
+    "Discord: " + input.discord,
+    "Nonce: " + input.nonce,
+    "Issued At: " + input.issuedAt
+  ].join("\\n");
+}
 async function publishMetadata(v,address,logo,txHash,creator) {
   const payload={
-    name:v.name,symbol:v.symbol,description:$("project-description").value.trim(),
+    name:v.name,symbol:v.symbol,description: $("project-description").value.trim(),
     address,creator,txHash,chainId:56,logoCid:logo.cid,
     website:validateProjectUrl($("project-website").value,"官网"),
     x:validateProjectUrl($("project-x").value,"X 链接"),
     telegram:validateProjectUrl($("project-telegram").value,"Telegram 链接"),
     discord:validateProjectUrl($("project-discord").value,"Discord 链接")
   };
-  const r=await fetch(METADATA_API.replace(/\/$/,"")+"/api/metadata",{
-    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)
+  const api=METADATA_API.replace(/\\/$/,"");
+  status("请在钱包中签署代币资料授权（不消耗 Gas）…","pending");
+  const nonceResponse=await fetch(api+"/api/nonce",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({address,creator,txHash})
+  });
+  const nonceData=await nonceResponse.json().catch(()=>({}));
+  if(!nonceResponse.ok||!nonceData.ok||!nonceData.nonce) throw new Error(nonceData.error||"获取钱包授权挑战失败");
+  const issuedAt=Date.now();
+  const auth={...payload,nonce:nonceData.nonce,issuedAt};
+  const signature=await signer.signMessage(metadataAuthorizationMessage(auth));
+  const r=await fetch(api+"/api/metadata",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({...payload,nonce:auth.nonce,issuedAt,signature})
   });
   const data=await r.json().catch(()=>({}));
-  if(!r.ok || !data.ok || !data.gatewayUrl) throw new Error(data.error||"项目资料发布失败");
+  if(!r.ok||!data.ok||!data.gatewayUrl) throw new Error(data.error||"项目资料发布失败");
   return data;
 }
 async function deploy(event) {
