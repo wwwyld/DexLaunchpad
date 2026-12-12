@@ -25,7 +25,7 @@ module.exports = async function handler(req, res) {
     metadata.image = logoUrl;
     metadata.logoURI = logoUrl;
     const metadataText = JSON.stringify(metadata, null, 2) + "\n";
-    const logoResult = await putRepoFile(token, base + "token-logo-64.png", logo.toString("base64"), "Publish token logo " + address);
+    const logoResult = await putRepoFile(token, base + "token-logo-64.png", logo.toString("base64"), "Publish token logo " + address, "base64");
     const metadataResult = await putRepoFile(token, base + "token-metadata.json", metadataText, "Publish token metadata " + address);
     return sendJson(res, 200, {
       ok: true,
