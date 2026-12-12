@@ -183,7 +183,6 @@ export default {
         const address = cleanText(input.address, 42, "address");
         const creator = cleanText(input.creator, 42, "creator");
         const txHash = cleanText(input.txHash, 66, "txHash");
-        if (address.toLowerCase() !== creator.toLowerCase()) throw new Error("Connected wallet must be the on-chain token creator");
         await verifyDeployment(env, address, creator, txHash);
         const key = "56:" + txHash.toLowerCase() + ":" + creator.toLowerCase();
         const stub = nonceStore(env, key);
@@ -203,7 +202,6 @@ export default {
         const creator = cleanText(input.creator, 42, "creator");
         const txHash = cleanText(input.txHash, 66, "txHash");
         if (Number(input.chainId) !== 56) throw new Error("Only BNB Smart Chain mainnet (56) is supported");
-        if (address.toLowerCase() !== creator.toLowerCase()) throw new Error("Creator wallet must match the connected deployment wallet");
         await verifyDeployment(env, address, creator, txHash);
         const logoCid = cleanText(input.logoCid, 100, "logoCid");
         if (!/^logos\/[a-f0-9-]+\.png$/.test(logoCid)) throw new Error("Invalid logo storage key");
