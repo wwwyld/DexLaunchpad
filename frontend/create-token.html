@@ -7,7 +7,7 @@
   <title>DexLaunchpad · 一键发币</title>
   <link rel="stylesheet" href="./create-token.css">
   <script src="./config.js?v=mainnet-local-config-1"></script>
-  <script type="module" src="./create-token.js?v=direct-token-v4"></script>
+  <script type="module" src="./create-token.js?v=metadata-package-v1"></script>
 </head>
 <body>
   <main class="shell">
@@ -38,7 +38,7 @@
           <div class="metadata-heading"><strong id="metadata-title">项目资料（用于 Logo 和官网展示）</strong><span>链下公开资料</span></div>
           <label class="logo-field">代币 Logo（PNG / JPG / WebP，最大 1 MB）
             <input id="token-logo" type="file" accept="image/png,image/jpeg,image/webp" required>
-            <small id="logo-preview-status">请上传清晰、正方形的项目 Logo。</small>
+            <small id="logo-preview-status">请上传清晰的项目 Logo；系统会自动转换为 64×64 PNG。</small>
           </label>
           <label>项目简介<textarea id="project-description" maxlength="500" rows="3" required placeholder="用几句话介绍你的项目"></textarea></label>
           <label>官方网站<input id="project-website" type="url" maxlength="500" required placeholder="https://example.com"></label>
@@ -47,7 +47,7 @@
             <label>Telegram<input id="project-telegram" type="url" maxlength="500" required placeholder="https://t.me/yourproject"></label>
           </div>
           <label>Discord（选填）<input id="project-discord" type="url" maxlength="500" placeholder="https://discord.gg/yourproject"></label>
-          <p class="metadata-hint">Logo、简介、官网、X 和 Telegram 均为必填。提交后，Logo 与项目资料会公开存储在 Cloudflare R2；网站和社交链接必须使用 HTTPS。请勿填写私人信息。</p>
+          <p class="metadata-hint">Logo、简介、官网、X 和 Telegram 均为必填。无需 Cloudflare：部署成功后会生成项目资料 JSON 和 64×64 Logo 两个下载文件。它们尚未自动上传到公共平台；请勿填写私人信息。</p>
         </section>
         <div class="fee-row"><span>部署方式</span><strong id="creation-fee">0 BNB（直接部署）</strong></div>
         <button class="primary" id="create-button" type="submit" disabled>连接钱包后直接部署</button>
