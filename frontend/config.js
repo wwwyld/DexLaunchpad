@@ -2,7 +2,7 @@
 const MAINNET_CONFIG_KEY = "DEX_LAUNCHPAD_MAINNET_CONFIG";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 // Set this to the deployed Cloudflare Worker origin before publishing.
-const METADATA_API_URL = "";
+const METADATA_API_URL = ""; // 填入部署后生成的 Cloudflare Worker 地址
 
 let savedMainnetConfig = null;
 try {
