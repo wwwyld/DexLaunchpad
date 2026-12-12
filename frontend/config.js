@@ -9,6 +9,7 @@ try {
       /^0x[0-9a-fA-F]{40}$/.test(parsed.factoryAddress || "") &&
       parsed.factoryAddress.toLowerCase() !== ZERO_ADDRESS) {
     savedMainnetConfig = parsed;
+    if (typeof savedMainnetConfig.metadataApiUrl !== "string") savedMainnetConfig.metadataApiUrl = "";
   }
 } catch {
   savedMainnetConfig = null;
