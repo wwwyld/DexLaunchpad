@@ -131,6 +131,9 @@ async function deploy(event) {
       const metadata=await publishMetadata(v,address,logo);
       const m=document.createElement("p"); m.textContent="项目资料已发布至 IPFS："; result.append(m);
       addLink(result,"查看代币元数据 ↗",metadata.gatewayUrl);
+      result.append(document.createTextNode(" · "));
+      const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
+      addLink(result,"打开 DexLaunchpad 项目主页 ↗",profileUrl);
       result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",logo.gatewayUrl);
       const copy=document.createElement("p"); copy.textContent="Metadata URI："+metadata.ipfsUri; result.append(copy);
       status("代币部署成功，Logo 与项目资料已发布。部分钱包/浏览器仍需单独提交收录申请。","success");
