@@ -1,6 +1,6 @@
 import {
   REPO, getSession, githubApi, originAllowed, send
-} from "./_github.js";
+} from "../lib/github.js";
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const MAX_LOGO_BYTES = 1024 * 1024;
