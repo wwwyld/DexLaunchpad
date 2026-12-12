@@ -95,10 +95,10 @@ async function deploy(event) {
     const v=validate();
     const logoFile=$("token-logo").files?.[0];
     for(const id of ["project-website","project-x","project-telegram","project-discord"]) validateProjectUrl($(id).value,id);
+    const a=await loadArtifact();
     status("正在安全上传 Logo 至 IPFS…","pending");
     const logo=await uploadLogo(logoFile);
     $("logo-preview-status").textContent="Logo 已上传至 IPFS："+logo.cid;
-    const a=await loadArtifact();
     const factory=new ethers.ContractFactory(a.abi,a.bytecode.object,signer);
     const request=await factory.getDeployTransaction(v.name,v.symbol,v.supply,v.decimals,account);
     const estimate=await provider.estimateGas({...request,from:account});
