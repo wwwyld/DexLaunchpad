@@ -99,12 +99,13 @@ function buildMetadata(v,address,txHash,creator) {
   const x=validateProjectUrl($("project-x").value,"X 链接");
   const telegram=validateProjectUrl($("project-telegram").value,"Telegram 链接");
   const discord=validateProjectUrl($("project-discord").value,"Discord");
+  const publicLogoUrl="https://yuanlongdong.github.io/DexLaunchpad/tokens/56/"+address.toLowerCase()+"/token-logo-64.png";
   return {
     name:v.name,
     symbol:v.symbol,
     description:v.description,
-    image:"token-logo-64.png",
-    logoURI:"token-logo-64.png",
+    image:publicLogoUrl,
+    logoURI:publicLogoUrl,
     external_url:website,
     website,
     socials:{x,telegram,discord},
@@ -179,13 +180,13 @@ async function deploy(event) {
       const metadataBlob=new Blob([JSON.stringify(metadata,null,2)+"\n"],{type:"application/json;charset=utf-8"});
       const logoBlob=new Blob([normalizedLogo],{type:"image/png"});
       const message=document.createElement("p");
-      message.textContent="项目资料已整理完成。下载下面两个文件，放在同一目录后即可作为公开资料包发布；目前尚未上传到公共托管平台。";
+      message.textContent="项目资料已整理完成。下载下面两个文件，并上传到仓库 frontend/tokens/56/"+address.toLowerCase()+"/ 目录；合并并发布 GitHub Pages 后，JSON 中的 Logo HTTPS 地址才会公开可访问。当前尚未自动上传。";
       result.append(message);
       addDownload(result,"下载代币资料 JSON",metadataBlob,"token-metadata.json");
       result.append(document.createTextNode(" · "));
       addDownload(result,"下载 64×64 Logo",logoBlob,"token-logo-64.png");
       const note=document.createElement("p");
-      note.textContent="JSON 中的 Logo 路径为 token-logo-64.png。将两个文件一起上传到同一个公开目录，再把 JSON 和 Logo 的公开 HTTPS 地址提交给钱包/行情平台。";
+      note.textContent="目标公开 Logo 地址："+ "https://yuanlongdong.github.io/DexLaunchpad/tokens/56/"+address.toLowerCase()+"/token-logo-64.png。请将两个文件一起放入上述目录；部署成功不代表资料已发布或已被 OKX 等平台收录。";
       result.append(note);
       status("代币部署成功；资料包已生成，但尚未公开托管或被交易所收录。","success");
     } catch(metadataError) {
