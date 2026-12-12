@@ -34,6 +34,21 @@
           <label>发行总量<input id="token-supply" inputmode="numeric" type="text" pattern="[0-9]+" min="1" value="2400000" required></label>
           <label>小数位数<select id="token-decimals"><option selected>18</option><option>9</option><option>6</option><option>0</option></select></label>
         </div>
+        <section class="metadata-fields" aria-labelledby="metadata-title">
+          <div class="metadata-heading"><strong id="metadata-title">项目资料（用于 Logo 和官网展示）</strong><span>链下公开资料</span></div>
+          <label class="logo-field">代币 Logo（PNG / JPG / WebP，最大 1 MB）
+            <input id="token-logo" type="file" accept="image/png,image/jpeg,image/webp" required>
+            <small id="logo-preview-status">请上传清晰、正方形的项目 Logo。</small>
+          </label>
+          <label>项目简介（选填）<textarea id="project-description" maxlength="500" rows="3" placeholder="用几句话介绍你的项目"></textarea></label>
+          <label>官方网站（选填）<input id="project-website" type="url" maxlength="500" placeholder="https://example.com"></label>
+          <div class="field-row">
+            <label>X / Twitter（选填）<input id="project-x" type="url" maxlength="500" placeholder="https://x.com/yourproject"></label>
+            <label>Telegram（选填）<input id="project-telegram" type="url" maxlength="500" placeholder="https://t.me/yourproject"></label>
+          </div>
+          <label>Discord（选填）<input id="project-discord" type="url" maxlength="500" placeholder="https://discord.gg/yourproject"></label>
+          <p class="metadata-hint">Logo 和资料会公开上传至 IPFS。请勿填写私人信息。网站和社交链接必须使用 HTTPS。</p>
+        </section>
         <div class="fee-row"><span>部署方式</span><strong id="creation-fee">0 BNB（直接部署）</strong></div>
         <button class="primary" id="create-button" type="submit" disabled>连接钱包后直接部署</button>
       </form>
