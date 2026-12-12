@@ -60,11 +60,14 @@ function validateProjectUrl(value, label) {
   if(u.protocol!=="https:" || u.username || u.password) throw new Error(label+"必须使用 HTTPS");
   return u.toString();
 }
-async function uploadLogo(file) {
-  if(!METADATA_API || !/^https:\/\//.test(METADATA_API)) throw new Error("项目资料服务尚未配置，暂不能提交 Logo。请先配置 Cloudflare Worker 地址。");
+function validateLogoFile(file) {
   if(!file) throw new Error("请先上传代币 Logo");
   if(file.size<1 || file.size>1024*1024) throw new Error("Logo 必须小于或等于 1 MB");
   if(!["image/png","image/jpeg","image/webp"].includes(file.type)) throw new Error("Logo 仅支持 PNG、JPG、WebP");
+}
+async function uploadLogo(file) {
+  if(!METADATA_API || !/^https:\/\//.test(METADATA_API)) throw new Error("项目资料服务尚未配置，请先配置 Cloudflare Worker 地址。");
+  validateLogoFile(file);
   const form=new FormData(); form.append("logo",file);
   const r=await fetch(METADATA_API.replace(/\/$/,"")+"/api/logo",{method:"POST",body:form});
   const data=await r.json().catch(()=>({}));
@@ -94,6 +97,8 @@ async function deploy(event) {
     await ensureMainnet();
     const v=validate();
     const logoFile=$("token-logo").files?.[0];
+    validateLogoFile(logoFile);
+    for(const id of ["project-website","project-x","project-telegram","project-discord"]) validateProjectUrl($(id).value,id);
     const a=await loadArtifact();
     status("正在准备代币部署交易…","pending");
     const factory=new ethers.ContractFactory(a.abi,a.bytecode.object,signer);
