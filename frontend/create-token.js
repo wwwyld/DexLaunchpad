@@ -176,14 +176,14 @@ async function deploy(event) {
 
     try {
       const metadata=buildMetadata(v,address,tx.hash,account);
-      const metadataBlob=new Blob([JSON.stringify(metadata,null,2)+"\\n"],{type:"application/json;charset=utf-8"});
+      const metadataBlob=new Blob([JSON.stringify(metadata,null,2)+"\n"],{type:"application/json;charset=utf-8"});
       const logoBlob=new Blob([normalizedLogo],{type:"image/png"});
       const message=document.createElement("p");
       message.textContent="项目资料已整理完成。下载下面两个文件，放在同一目录后即可作为公开资料包发布；目前尚未上传到公共托管平台。";
       result.append(message);
-      addDownload(result,"下载代币资料 JSON",""+metadataBlob,"token-metadata.json");
+      addDownload(result,"下载代币资料 JSON",metadataBlob,"token-metadata.json");
       result.append(document.createTextNode(" · "));
-      addDownload(result,"下载 64×64 Logo",""+logoBlob,"token-logo-64.png");
+      addDownload(result,"下载 64×64 Logo",logoBlob,"token-logo-64.png");
       const note=document.createElement("p");
       note.textContent="JSON 中的 Logo 路径为 token-logo-64.png。将两个文件一起上传到同一个公开目录，再把 JSON 和 Logo 的公开 HTTPS 地址提交给钱包/行情平台。";
       result.append(note);
