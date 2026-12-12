@@ -1,100 +1,44 @@
-# DexLaunchpad metadata upload Worker
+# DexLaunchpad 项目资料服务（Cloudflare 一套搞定）
 
-This Worker uploads token logos and JSON metadata to IPFS through Pinata. The
-Pinata JWT is stored as a Cloudflare Worker secret and is never sent to GitHub
-Pages or the browser. Metadata publishing additionally requires a signature
-from the wallet that deployed the token.
+Logo 和代币 JSON 直接保存到 Cloudflare R2，不再使用 Pinata，不需要 JWT 或第二个平台账号。
 
-## 1. Configure dependencies
+## 第一次部署
 
-From this directory:
+在电脑安装 Node.js，然后打开项目目录：
 
 ```bash
+cd services/metadata-worker
 npm install
 npx wrangler login
-```
-
-## 2. Configure Pinata and deploy
-
-Create a Pinata JWT with permission to upload files and JSON to IPFS. Do not
-commit the JWT or paste it into frontend JavaScript.
-
-```bash
-npx wrangler secret put PINATA_JWT
+npx wrangler r2 bucket create dexlaunchpad-token-assets
 npm run deploy
 ```
 
-The first deployment creates the Durable Object SQLite migration used for
-single-use authorization nonces. Keep the migration in `wrangler.toml`; do not
-remove or rename the existing class after deployment.
+Cloudflare 登录只需做一次。R2 bucket 只需创建一次；Worker 首次部署会应用钱包授权 nonce 所需的 Durable Object migration。
 
-Copy the deployed Worker URL, for example
-`https://dexlaunchpad-metadata.<your-account>.workers.dev`.
+部署成功后会得到一个地址，例如：
 
-## 3. Configure the frontend
+```
+https://dexlaunchpad-metadata.<你的Cloudflare账号>.workers.dev
+```
 
-Set `METADATA_API_URL` in `frontend/config.js` to the Worker origin (no trailing
-slash), then publish GitHub Pages. The Worker allow-list currently includes
-`https://yuanlongdong.github.io`; if the site uses a custom domain, add that
-exact origin to `ALLOWED_ORIGINS` in `src/index.js` and redeploy.
+把这个地址填入 `frontend/config.js` 的 `METADATA_API_URL`，然后发布 GitHub Pages。
 
-## 4. Wallet authorization
+## 平时用户怎么用
 
-After deployment, the frontend requests a short-lived authorization nonce from
-`POST /api/nonce`. The creator wallet signs a human-readable EIP-191 message
-containing the chain ID, token contract, creator, deployment transaction,
-logo CID, all metadata fields, nonce, and issue timestamp.
+发币时上传 Logo、填写官网和简介。系统自动：
+1. 将 Logo 转成 64×64 PNG 并上传到 R2。
+2. 验证 BNB 主网部署交易和原始部署钱包。
+3. 让部署钱包签署一次资料授权（不消耗 Gas）。
+4. 将项目 JSON 保存到 R2，生成公开项目主页链接。
 
-The Worker:
-- verifies the deployment transaction on BNB Smart Chain mainnet (chain ID 56);
-- recovers the EOA signer from the EIP-191 signature and requires it to match
-  the on-chain deployer;
-- consumes the nonce through a Durable Object transaction, so the same
-  authorization cannot be replayed;
-- rejects expired challenges (5-minute lifetime) and signatures that do not
-  bind the exact metadata being published.
+已有代币可继续通过 `token-metadata.html` 补充资料。
 
-The wallet signs a message only. It does not send a transaction and does not
-spend BNB. The private key never leaves the wallet.
+## 安全与说明
 
-## 5. Security
-
-- Keep `PINATA_JWT` in Worker Secrets only.
-- The frontend converts uploaded artwork into a centered 64×64 PNG (the BscScan recommended token-logo size); the original upload must be PNG/JPEG/WebP and at most 1 MiB.
-- The Worker accepts PNG/JPEG/WebP only, maximum 1 MiB, and checks image signatures.
-- Metadata accepts BNB Smart Chain mainnet only.
-- CORS is an origin control, not authentication; wallet signature verification
-  is the authorization boundary.
-- Cloudflare rate limiting applies to POST routes.
-- Do not add an upload key, private key, or JWT to frontend files or Git.
-- IPFS uploads are public and content-addressed. Never upload private information.
-- Failed metadata publication can leave an unreferenced pinned logo or consume
-  a one-time nonce; request a fresh nonce and sign again when retrying.
-
-## API
-
-- `GET /health`
-- `POST /api/logo`: multipart form field `logo`; returns CID and gateway URL.
-- `POST /api/nonce`: JSON `{ address, creator, txHash }`; verifies the original
-  deployment and returns a 5-minute single-use nonce.
-- `POST /api/metadata`: JSON containing `name`, `symbol`, `description`,
-  `address`, `creator`, `txHash`, `chainId: 56`, `logoCid`, `website`,
-  `x`, `telegram`, `discord`, `nonce`, `issuedAt`, and `signature`.
-  The Worker verifies the deployment, signature, and single-use nonce before
-  pinning metadata. Returns metadata CID and URL.
-
-The frontend includes `token-metadata.html` for adding or refreshing metadata
-for an already deployed token. It reads the token name/symbol, verifies the
-original direct-deployment transaction, connects the original creator wallet,
-and requires a fresh wallet signature before publishing; it does not redeploy
-the contract.
-
-After publishing the frontend, each successful metadata upload returns a hosted
-DexLaunchpad project profile URL (`frontend/token-profile.html?cid=...`). This
-profile displays the uploaded logo, description, website/social links and BscScan
-contract link, so a project can still have a public information page even if it
-does not own a separate website.
-
-The ERC-20 contract is unchanged. Logo and website metadata are off-chain and
-do not automatically appear in every wallet or explorer; platform-specific
-listing/review remains separate.
+- 不需要 Pinata、Pinata JWT 或任何密钥放进前端。
+- 钱包私钥始终留在钱包中；签名只是授权消息，不发送交易。
+- R2 中的 Logo 和项目资料是公开内容，不要上传隐私信息。
+- Worker 只允许 BNB Smart Chain 主网（Chain ID 56），并验证部署交易、签名和一次性 nonce。
+- Cloudflare R2 是公开 HTTP 存储，不是 IPFS；生成的资料链接由 Worker 提供。
+- Logo/官网资料发布成功，不代表 OKX、BscScan 或其他钱包会自动收录；平台仍可能要求单独提交和审核。
