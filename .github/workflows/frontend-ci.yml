@@ -49,6 +49,12 @@ jobs:
           test -f frontend/manage-liquidity-utils.mjs
           test -f frontend/config.js
 
+      - name: Validate metadata Worker bundle
+        run: |
+          cd services/metadata-worker
+          npm install --ignore-scripts
+          npx wrangler deploy --dry-run --outdir /tmp/dexlaunchpad-worker-dist
+
       - name: Check JavaScript syntax
         run: |
           node --input-type=module --check < services/metadata-worker/src/index.js
