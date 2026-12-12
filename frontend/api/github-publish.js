@@ -33,8 +33,24 @@ export default async function handler(req, res) {
         /[\\u0000-\\u001f]/.test(metadata.name + metadata.symbol)) {
       return send(res, 400, { error: "Invalid token name or symbol" });
     }
-    if (typeof metadata.description !== "string" || metadata.description.length > 500) {
+    if (typeof metadata.description !== "string" || !metadata.description.trim() || metadata.description.length > 500) {
       return send(res, 400, { error: "Invalid token description" });
+    }
+    const isHttpsUrl = value => {
+      if (typeof value !== "string" || !value) return false;
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && !url.username && !url.password;
+      } catch { return false; }
+    };
+    if (!isHttpsUrl(metadata.website) || !isHttpsUrl(metadata.external_url) ||
+        !metadata.socials || !isHttpsUrl(metadata.socials.x) || !isHttpsUrl(metadata.socials.telegram) ||
+        (metadata.socials.discord && !isHttpsUrl(metadata.socials.discord))) {
+      return send(res, 400, { error: "Project links must be valid HTTPS URLs" });
+    }
+    if (!/^0x[0-9a-fA-F]{40}$/.test(String(metadata.creator || "")) ||
+        !/^0x[0-9a-fA-F]{64}$/.test(String(metadata.deploymentTx || ""))) {
+      return send(res, 400, { error: "Missing or invalid deployment proof fields" });
     }
     const expectedLogo = `https://yuanlongdong.github.io/DexLaunchpad/tokens/56/${address.toLowerCase()}/token-logo-64.png`;
     if (metadata.image !== expectedLogo || metadata.logoURI !== expectedLogo) {
@@ -45,8 +61,9 @@ export default async function handler(req, res) {
     if (!logoBytes.length || logoBytes.length > MAX_LOGO_BYTES || logoBytes.toString("base64") !== logoBase64) {
       return send(res, 400, { error: "Logo must be a valid PNG no larger than 1 MB" });
     }
-    if (logoBytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
-      return send(res, 400, { error: "Logo must be a PNG image" });
+    if (logoBytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+        logoBytes.length < 24 || logoBytes.readUInt32BE(16) !== 64 || logoBytes.readUInt32BE(20) !== 64) {
+      return send(res, 400, { error: "Logo must be a valid 64×64 PNG image" });
     }
 
     const token = session.access_token;
