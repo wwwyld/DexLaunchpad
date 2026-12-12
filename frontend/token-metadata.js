@@ -29,6 +29,21 @@ async function readToken(){
  $("name").value=name;$("symbol").value=symbol;
  status("链上验证通过。部署者："+tokenInfo.creator+"；现在补充 Logo 和项目资料。");
 }
+async function normalizeLogoFile(file){
+ if(!file||file.size<1||file.size>1048576)throw Error("请上传 1 MB 以内的 Logo");
+ if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("仅支持 PNG/JPG/WebP");
+ const bitmap=await createImageBitmap(file);
+ try{
+  const canvas=document.createElement("canvas");canvas.width=64;canvas.height=64;
+  const ctx=canvas.getContext("2d");if(!ctx)throw Error("当前浏览器无法处理 Logo 图片");
+  const scale=Math.min(64/bitmap.width,64/bitmap.height);
+  const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));
+  ctx.clearRect(0,0,64,64);ctx.drawImage(bitmap,Math.round((64-width)/2),Math.round((64-height)/2),width,height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+  if(!blob)throw Error("Logo 图片转换失败");
+  return new File([blob],"token-logo-64.png",{type:"image/png"});
+ }finally{bitmap.close?.();}
+}
 async function upload(file){
  if(!API||!/^https:\/\//.test(API))throw Error("Cloudflare Worker 尚未配置");
  if(!file||file.size<1||file.size>1048576)throw Error("请上传 1 MB 以内的 Logo");
@@ -51,7 +66,8 @@ async function publish(e){
   const signer=await browserProvider.getSigner();
   const connected=ethers.getAddress(await signer.getAddress());
   if(connected.toLowerCase()!==tokenInfo.creator.toLowerCase())throw Error("请切换到原始部署钱包："+tokenInfo.creator);
-  const logo=await upload($("logo").files?.[0]);
+  const normalizedLogo=await normalizeLogoFile($("logo").files?.[0]);
+  const logo=await upload(normalizedLogo);
   const payload={name,symbol,address:tokenInfo.address,creator:tokenInfo.creator,txHash:tokenInfo.hash,chainId:56,logoCid:logo.cid,description:$("description").value.trim(),website:validUrl($("website").value,"官网"),x:validUrl($("x").value,"X"),telegram:validUrl($("telegram").value,"Telegram"),discord:validUrl($("discord").value,"Discord")};
   status("Logo 已上传。请在钱包中签署资料授权（不消耗 Gas）…");
   const api=API.replace(/\/$/,"");
