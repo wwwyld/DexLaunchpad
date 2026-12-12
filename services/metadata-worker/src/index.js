@@ -24,7 +24,7 @@ function cleanText(value, max, field) {
   if (typeof value !== "string") throw new Error(field + " must be a string");
   const v = value.trim();
   if (v.length > max) throw new Error(field + " is too long");
-  if (/[\\u0000-\\u001F\\u007F]/.test(v)) throw new Error(field + " contains unsupported control characters");
+  if (/[\u0000-\u001F\u007F]/.test(v)) throw new Error(field + " contains unsupported control characters");
   return v;
 }
 function httpsUrl(value, field, optional = true) {
@@ -151,7 +151,11 @@ export default {
     }
     if (origin && !ALLOWED_ORIGINS.has(origin)) return response({ error: "Origin not allowed" }, 403, origin);
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") return response({ ok: true, service: "DexLaunchpad metadata API" }, 200, origin);
+    if (request.method === "GET" && url.pathname === "/health") return response({ ok: true, service: "DexLaunchpad metadata API", storage: "Cloudflare R2" }, 200, origin);
+    if (request.method === "GET" && url.pathname.startsWith("/public/")) {
+      if (!env.TOKEN_ASSETS) return response({ error: "Cloudflare R2 storage is not configured" }, 503, origin);
+      return getPublicAsset(env, url.pathname.slice("/public/".length), origin);
+    }
     if (request.method !== "POST") return response({ error: "Method not allowed" }, 405, origin);
     const contentLength = Number(request.headers.get("Content-Length") || 0);
     const maxBody = url.pathname === "/api/logo" ? MAX_LOGO_BYTES + 64 * 1024 : 16 * 1024;
@@ -216,8 +220,8 @@ export default {
         let recovered;
         try { recovered = verifyMessage(message, input.signature); } catch { throw new Error("Wallet signature is invalid"); }
         if (recovered.toLowerCase() !== creator.toLowerCase()) throw new Error("Wallet signature does not match the token creator");
-        const key = "56:" + txHash.toLowerCase() + ":" + creator.toLowerCase();
-        const stub = nonceStore(env, key);
+        const nonceKey = "56:" + txHash.toLowerCase() + ":" + creator.toLowerCase();
+        const stub = nonceStore(env, nonceKey);
         const consumedResponse = await stub.fetch("https://nonce-store/consume", {
           method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nonce })
         });
