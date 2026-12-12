@@ -115,7 +115,7 @@ function metadataAuthorizationMessage(input) {
     "Discord: " + input.discord,
     "Nonce: " + input.nonce,
     "Issued At: " + input.issuedAt
-  ].join("\\n");
+  ].join("\n");
 }
 async function publishMetadata(v,address,logo,txHash,creator) {
   const payload={
@@ -146,72 +146,103 @@ async function publishMetadata(v,address,logo,txHash,creator) {
   return data;
 }
 async function deploy(event) {
-  event.preventDefault(); $("create-button").disabled=true; $("result").hidden=true;
+  event.preventDefault();
+  $("create-button").disabled=true;
+  $("result").hidden=true;
+  let deployedAddress="";
   try {
     if(!signer) await connectWallet();
     await ensureMainnet();
+
+    // Validate every required field and the metadata service before any on-chain action.
     const v=validate();
-    const logoFile=$("token-logo").files?.[0] || null;
-    const normalizedLogo=logoFile ? await normalizeLogoFile(logoFile) : null;
-    for(const id of ["project-website","project-x","project-telegram","project-discord"]) validateProjectUrl($(id).value,id);
+    const normalizedLogo=await normalizeLogoFile($("token-logo").files?.[0]);
+    validateProjectUrl($("project-discord").value,"Discord");
+    if(!METADATA_API || !/^https:\/\//.test(METADATA_API)) {
+      throw new Error("项目资料服务尚未配置，暂不能发币。请先完成 Cloudflare Worker 部署。");
+    }
+    const api=METADATA_API.replace(/\/$/,"");
+    const healthResponse=await fetch(api+"/health",{cache:"no-store"});
+    const health=await healthResponse.json().catch(()=>({}));
+    if(!healthResponse.ok || !health.ok || !health.storageReady || !health.authorizationReady) {
+      throw new Error("项目资料服务、R2 存储或授权存储未就绪，已阻止部署。");
+    }
+
     const a=await loadArtifact();
-    status("正在准备代币部署交易…","pending");
+    status("正在检查部署 Gas…","pending");
     const factory=new ethers.ContractFactory(a.abi,a.bytecode.object,signer);
     const request=await factory.getDeployTransaction(v.name,v.symbol,v.supply,v.decimals,account);
     const estimate=await provider.estimateGas({...request,from:account});
-    const gasLimit=estimate*125n/100n, fee=await provider.getFeeData(), price=fee.gasPrice??fee.maxFeePerGas;
+    const gasLimit=estimate*125n/100n;
+    const fee=await provider.getFeeData();
+    const price=fee.gasPrice??fee.maxFeePerGas;
     if(price==null) throw new Error("无法读取主网 Gas 价格");
     const required=gasLimit*price;
     const [walletBalance,mainBalance]=await Promise.all([provider.getBalance(account),readMainnetBalance(account)]);
     $("wallet-status").textContent="已连接："+shortAddress(account)+" · BSC 主网 "+ethers.formatEther(mainBalance)+" BNB";
     if(walletBalance!==mainBalance) status("钱包 RPC 与主网独立 RPC 余额不一致，按主网独立 RPC 核验值计算。","pending");
     if(mainBalance<required) throw new Error("BNB 主网余额不足：预估 Gas "+ethers.formatEther(required)+" BNB，当前 "+ethers.formatEther(mainBalance)+" BNB");
+
+    status("正在上传 Logo 到项目资料库…","pending");
+    const uploadedLogo=await uploadLogo(normalizedLogo);
+    $("logo-preview-status").textContent="Logo 已上传："+uploadedLogo.cid;
+
     status("部署交易已准备，请在 OKX 弹窗核对网络、合约创建和 Gas 后确认。","pending");
     const tx=await signer.sendTransaction({...request,gasLimit});
     status("交易已提交，等待 BNB 主网确认…","pending");
     const receipt=await tx.wait();
     if(!receipt||receipt.status!==1||!receipt.contractAddress) throw new Error("部署交易失败或回执缺少合约地址");
-    const address=ethers.getAddress(receipt.contractAddress), code=await provider.getCode(address);
-    if(!code||code==="0x") throw new Error("链上没有读取到新合约代码");
+    const address=ethers.getAddress(receipt.contractAddress);
+    deployedAddress=address;
+    const code=await provider.getCode(address);
+    if(!code||code==="0x") throw new Error("合约已部署，但链上没有读取到合约代码");
     const token=new ethers.Contract(address,a.abi,provider);
     const [name,symbol,decimals,total]=await Promise.all([token.name(),token.symbol(),token.decimals(),token.totalSupply()]);
     const expected=v.supply*10n**BigInt(v.decimals);
-    if(name!==v.name||symbol!==v.symbol||BigInt(decimals)!==BigInt(v.decimals)||total!==expected) throw new Error("合约已部署，但链上参数核验不一致");
-    const result=$("result"); result.replaceChildren();
-    const h=document.createElement("strong"); h.textContent="代币部署成功，链上参数核验通过";
-    const p=document.createElement("p"); p.textContent="合约地址："+address;
-    const t=document.createElement("p"); t.textContent="交易哈希："+tx.hash;
-    result.append(h,p,t); addLink(result,"查看合约 ↗","https://bscscan.com/address/"+address); result.append(document.createTextNode(" · ")); addLink(result,"查看交易 ↗","https://bscscan.com/tx/"+tx.hash);
+    if(name!==v.name||symbol!==v.symbol||BigInt(decimals)!==BigInt(v.decimals)||total!==expected) {
+      throw new Error("合约已部署，但链上参数核验不一致；请保留交易哈希："+tx.hash);
+    }
+
+    const result=$("result");
+    result.replaceChildren();
+    const heading=document.createElement("strong");
+    heading.textContent="代币部署成功，链上参数核验通过";
+    const contract=document.createElement("p");
+    contract.textContent="合约地址："+address;
+    const transaction=document.createElement("p");
+    transaction.textContent="交易哈希："+tx.hash;
+    result.append(heading,contract,transaction);
+    addLink(result,"查看合约 ↗","https://bscscan.com/address/"+address);
+    result.append(document.createTextNode(" · "));
+    addLink(result,"查看交易 ↗","https://bscscan.com/tx/"+tx.hash);
     result.append(document.createElement("br"));
-    if(normalizedLogo && METADATA_API && /^https:\/\//.test(METADATA_API)) {
-      try {
-        status("代币已部署，正在上传 Logo 并发布项目资料…","pending");
-        const logo=await uploadLogo(normalizedLogo);
-        $("logo-preview-status").textContent="Logo 已上传："+logo.cid;
-        const metadata=await publishMetadata(v,address,logo,tx.hash,account);
-        const m=document.createElement("p"); m.textContent="项目资料已发布："; result.append(m);
-        addLink(result,"查看代币元数据 ↗",metadata.gatewayUrl);
-        result.append(document.createTextNode(" · "));
-        const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
-        addLink(result,"打开 DexLaunchpad 项目主页 ↗",profileUrl);
-        result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",uploadedLogo.gatewayUrl);
-        const copy=document.createElement("p"); copy.textContent="项目资料链接："+metadata.gatewayUrl; result.append(copy);
-        status("代币部署成功，Logo 与项目资料已发布。部分钱包/浏览器仍需单独提交收录申请。","success");
-      } catch(metadataError) {
-        const warning=document.createElement("p"); warning.textContent="代币已成功部署，但项目资料发布失败："+(metadataError?.message||"未知错误")+"。请保留合约地址，稍后在“完善已有代币资料”页面重试。";
-        result.append(warning); status("代币已部署；Logo/项目资料尚未发布。","error");
-      }
-    } else {
-      const note=document.createElement("p");
-      note.textContent=normalizedLogo
-        ? "代币已部署成功。资料服务尚未配置，Logo 和官网资料暂未上传；可稍后在“完善已有代币资料”页面补充。"
-        : "代币已部署成功。未上传 Logo；可稍后在“完善已有代币资料”页面补充 Logo 和官网资料。";
-      result.append(note);
-      status("代币部署成功。项目资料可稍后补充。","success");
+
+    try {
+      status("代币已部署，正在签署并发布 Logo、简介和官网资料…","pending");
+      const metadata=await publishMetadata(v,address,uploadedLogo,tx.hash,account);
+      const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
+      const message=document.createElement("p");
+      message.textContent="Logo、简介、官网、X 和 Telegram 已成功发布到项目资料库：";
+      result.append(message);
+      addLink(result,"打开项目主页 ↗",profileUrl);
+      result.append(document.createTextNode(" · "));
+      addLink(result,"查看项目 JSON ↗",metadata.gatewayUrl);
+      result.append(document.createTextNode(" · "));
+      addLink(result,"查看 Logo ↗",uploadedLogo.gatewayUrl);
+      status("发币成功：链上代币已部署，Logo 和全部项目资料已发布。钱包平台收录仍需独立审核。","success");
+    } catch(metadataError) {
+      const warning=document.createElement("p");
+      warning.textContent="代币已部署，但项目资料发布失败："+(metadataError?.message||"未知错误")+"。合约地址和交易哈希已保留，可到“完善已有代币资料”页面重试。";
+      result.append(warning);
+      status("代币已部署；项目资料发布失败，请使用补录页面重试。","error");
     }
     result.hidden=false;
-  } catch(e) { status(e?.shortMessage||e?.message||"部署失败","error"); }
-  finally { $("create-button").disabled=!signer; }
+  } catch(e) {
+    const message=e?.shortMessage||e?.message||"部署失败";
+    status(deployedAddress ? message+"；已部署合约："+deployedAddress : message,"error");
+  } finally {
+    $("create-button").disabled=!signer;
+  }
 }
 $("connect-button").addEventListener("click",async()=>{try{await connectWallet();}catch(e){status(e?.shortMessage||e?.message||"连接失败","error");}});
 $("create-form").addEventListener("submit",deploy);
