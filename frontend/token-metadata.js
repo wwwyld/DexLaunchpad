@@ -46,3 +46,7 @@ async function publish(e){
 }
 $("read-token").addEventListener("click",async()=>{try{status("正在读取 BNB 主网…");await readToken()}catch(e){status(e.message,true)}});
 $("metadata-form").addEventListener("submit",publish);
+
+if ($("address").value && $("tx-hash").value) {
+  readToken().catch(error => status(error?.message || "读取预填代币失败", true));
+}
