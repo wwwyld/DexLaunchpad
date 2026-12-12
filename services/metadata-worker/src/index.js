@@ -87,26 +87,24 @@ function nonceStore(env, key) {
   if (!env.AUTH_NONCES) throw new Error("Wallet authorization storage is not configured");
   return env.AUTH_NONCES.get(env.AUTH_NONCES.idFromName(key));
 }
-async function pinataUploadFile(env, file, bytes) {
-  const body = new FormData();
-  body.append("file", new Blob([bytes], { type: file.type }), file.name || "token-logo");
-  body.append("pinataMetadata", JSON.stringify({ name: "DexLaunchpad token logo" }));
-  const r = await fetch("https://api.pinata.cloud/pinning/pinFileToIPFS", {
-    method: "POST", headers: { authorization: "Bearer " + env.PINATA_JWT }, body
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok || !data.IpfsHash) throw new Error("IPFS logo upload failed: " + (data.error?.details || data.message || r.status));
-  return data.IpfsHash;
+function publicAssetUrl(request, key) {
+  return new URL("/public/" + key.split("/").map(encodeURIComponent).join("/"), request.url).toString();
 }
-async function pinataUploadJson(env, metadata) {
-  const r = await fetch("https://api.pinata.cloud/pinning/pinJSONToIPFS", {
-    method: "POST",
-    headers: { authorization: "Bearer " + env.PINATA_JWT, "content-type": "application/json" },
-    body: JSON.stringify({ pinataContent: metadata, pinataMetadata: { name: metadata.name + " token metadata" } })
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok || !data.IpfsHash) throw new Error("IPFS metadata upload failed: " + (data.error?.details || data.message || r.status));
-  return data.IpfsHash;
+async function getPublicAsset(env, key, origin) {
+  if (!/^(logos\\/[a-f0-9-]+\\.png|metadata\\/[a-f0-9-]+\\.json)$/.test(key)) {
+    return response({ error: "Not found" }, 404, origin);
+  }
+  const object = await env.TOKEN_ASSETS.get(key);
+  if (!object) return response({ error: "Not found" }, 404, origin);
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+  headers.set("cache-control", "public, max-age=31536000, immutable");
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers.set("access-control-allow-origin", origin);
+    headers.set("vary", "Origin");
+  }
+  return new Response(object.body, { headers });
 }
 
 export class TokenAuthNonceStore {
@@ -160,7 +158,7 @@ export default {
     if (contentLength > maxBody) return response({ error: "Request body is too large" }, 413, origin);
     const rate = await env.UPLOAD_LIMITER?.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
     if (rate && !rate.success) return response({ error: "Upload rate limit exceeded; try again later" }, 429, origin);
-    if (!env.PINATA_JWT) return response({ error: "Server storage is not configured" }, 503, origin);
+    if (!env.TOKEN_ASSETS) return response({ error: "Cloudflare R2 storage is not configured" }, 503, origin);
     try {
       if (url.pathname === "/api/logo") {
         const form = await request.formData();
@@ -170,8 +168,10 @@ export default {
         if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Only PNG, JPEG and WebP logos are supported");
         const bytes = new Uint8Array(await file.arrayBuffer());
         if (!isValidLogo(bytes, file.type)) throw new Error("Logo file content does not match its image type");
-        const cid = await pinataUploadFile(env, file, bytes);
-        return response({ ok: true, cid, ipfsUri: "ipfs://" + cid, gatewayUrl: "https://gateway.pinata.cloud/ipfs/" + cid }, 200, origin);
+        const key = "logos/" + crypto.randomUUID() + ".png";
+        await env.TOKEN_ASSETS.put(key, bytes, { httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=31536000, immutable" } });
+        const gatewayUrl = publicAssetUrl(request, key);
+        return response({ ok: true, cid: key, key, gatewayUrl }, 200, origin);
       }
       if (url.pathname === "/api/nonce") {
         if (!request.headers.get("content-type")?.includes("application/json")) throw new Error("Content-Type must be application/json");
@@ -202,7 +202,7 @@ export default {
         if (address.toLowerCase() !== creator.toLowerCase()) throw new Error("Creator wallet must match the connected deployment wallet");
         await verifyDeployment(env, address, creator, txHash);
         const logoCid = cleanText(input.logoCid, 100, "logoCid");
-        if (!/^bafy[a-zA-Z0-9]+$/.test(logoCid) && !/^Qm[a-zA-Z0-9]{44}$/.test(logoCid)) throw new Error("Invalid IPFS logo CID");
+        if (!/^logos\\/[a-f0-9-]+\\.png$/.test(logoCid)) throw new Error("Invalid logo storage key");
         const website = httpsUrl(input.website, "website");
         const x = httpsUrl(input.x, "x");
         const telegram = httpsUrl(input.telegram, "telegram");
@@ -223,15 +223,20 @@ export default {
         });
         const consumed = await consumedResponse.json().catch(() => ({}));
         if (!consumedResponse.ok || !consumed.ok) throw new Error("Authorization nonce is invalid, expired, or already used; request a new signature");
+        const logoUrl = publicAssetUrl(request, logoCid);
         const metadata = {
-          name, symbol, description, image: "ipfs://" + logoCid,
-          logoURI: "ipfs://" + logoCid,
+          name, symbol, description, image: logoUrl,
+          logoURI: logoUrl,
           chainId: 56, address, creator, deploymentTx: txHash,
           website, socials: { x, telegram, discord },
           external_url: website || undefined
         };
-        const cid = await pinataUploadJson(env, metadata);
-        return response({ ok: true, cid, ipfsUri: "ipfs://" + cid, gatewayUrl: "https://gateway.pinata.cloud/ipfs/" + cid, metadata }, 200, origin);
+        const key = "metadata/" + crypto.randomUUID() + ".json";
+        await env.TOKEN_ASSETS.put(key, JSON.stringify(metadata), {
+          httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=31536000, immutable" }
+        });
+        const gatewayUrl = publicAssetUrl(request, key);
+        return response({ ok: true, cid: key, key, gatewayUrl, metadata }, 200, origin);
       }
       return response({ error: "Not found" }, 404, origin);
     } catch (error) {
