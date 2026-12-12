@@ -20,5 +20,7 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze(savedMainnetConfig || {
   rpcUrl: "https://bsc-dataseed.bnbchain.org",
   explorerUrl: "https://bscscan.com",
   // Deliberately unset until a TokenFactory V2 is deployed and verified on BSC mainnet.
-  factoryAddress: ZERO_ADDRESS
+  factoryAddress: ZERO_ADDRESS,
+  // Configure after deploying services/metadata-worker to Cloudflare.
+  metadataApiUrl: ""
 });
