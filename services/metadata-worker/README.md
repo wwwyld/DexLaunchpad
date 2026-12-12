@@ -83,10 +83,10 @@ spend BNB. The private key never leaves the wallet.
   pinning metadata. Returns metadata CID and URL.
 
 The frontend includes `token-metadata.html` for adding or refreshing metadata
-for an already deployed token. It reads the token name/symbol and verifies the
-original direct-deployment transaction before upload; it does not redeploy the
-contract. That flow must also be updated to obtain and submit the wallet
-authorization challenge before it can publish metadata.
+for an already deployed token. It reads the token name/symbol, verifies the
+original direct-deployment transaction, connects the original creator wallet,
+and requires a fresh wallet signature before publishing; it does not redeploy
+the contract.
 
 After publishing the frontend, each successful metadata upload returns a hosted
 DexLaunchpad project profile URL (`frontend/token-profile.html?cid=...`). This
