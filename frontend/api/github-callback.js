@@ -35,7 +35,10 @@ export default async function handler(req, res) {
       throw new Error(token.error_description || token.error || "GitHub 授权换取令牌失败");
     }
 
-    const repo = await githubApi(`/repos/${REPO}`, token.access_token);
+    const [repo, user] = await Promise.all([
+      githubApi(`/repos/${REPO}`, token.access_token),
+      githubApi("/user", token.access_token)
+    ]);
     if (!repo.permissions?.push) {
       throw new Error("授权账号没有 DexLaunchpad 仓库写入权限，或 GitHub App 尚未安装到该仓库");
     }
@@ -44,7 +47,7 @@ export default async function handler(req, res) {
       refresh_token: token.refresh_token,
       expires_at: Date.now() + Number(token.expires_in || 28800) * 1000,
       refresh_expires_at: Date.now() + Number(token.refresh_token_expires_in || 15897600) * 1000,
-      login: repo.owner?.login || ""
+      login: user.login || ""
     };
     setCookie(res, "__Host-dexlaunchpad-github", seal(session), Math.floor((session.refresh_expires_at - Date.now()) / 1000));
     res.statusCode = 302;
