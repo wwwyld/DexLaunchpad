@@ -60,7 +60,8 @@ spend BNB. The private key never leaves the wallet.
 ## 5. Security
 
 - Keep `PINATA_JWT` in Worker Secrets only.
-- Upload accepts PNG/JPEG/WebP only, maximum 1 MiB, and checks image signatures.
+- The frontend converts uploaded artwork into a centered 64×64 PNG (the BscScan recommended token-logo size); the original upload must be PNG/JPEG/WebP and at most 1 MiB.
+- The Worker accepts PNG/JPEG/WebP only, maximum 1 MiB, and checks image signatures.
 - Metadata accepts BNB Smart Chain mainnet only.
 - CORS is an origin control, not authentication; wallet signature verification
   is the authorization boundary.
