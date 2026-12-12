@@ -32,6 +32,12 @@ jobs:
           test -f frontend/create-token.html
           test -f frontend/create-token.css
           test -f frontend/create-token.js
+          test -f frontend/token-profile.html
+          test -f frontend/token-profile.js
+          test -f frontend/token-profile.css
+          test -f frontend/token-metadata.html
+          test -f frontend/token-metadata.js
+          test -f frontend/token-metadata.css
           test -f frontend/deploy-factory.html
           test -f frontend/deploy-factory.js
           test -f frontend/deploy-factory.css
@@ -43,9 +49,25 @@ jobs:
           test -f frontend/manage-liquidity-utils.mjs
           test -f frontend/config.js
 
+      - name: Validate metadata Worker bundle
+        run: |
+          cd services/metadata-worker
+          npm install --ignore-scripts
+          npx wrangler deploy --dry-run --outdir /tmp/dexlaunchpad-worker-dist
+
       - name: Check JavaScript syntax
         run: |
+          node --input-type=module --check < services/metadata-worker/src/index.js
+          node --check services/metadata-worker/setup.mjs
           node --input-type=module --check < frontend/create-token.js
+          node --input-type=module --check < frontend/lib/github.js
+          node --input-type=module --check < frontend/api/github-login.js
+          node --input-type=module --check < frontend/api/github-callback.js
+          node --input-type=module --check < frontend/api/github-status.js
+          node --input-type=module --check < frontend/api/github-logout.js
+          node --input-type=module --check < frontend/api/github-publish.js
+          node --input-type=module --check < frontend/token-profile.js
+          node --input-type=module --check < frontend/token-metadata.js
           node --input-type=module --check < frontend/deploy-factory.js
           node --input-type=module --check < frontend/create-liquidity.js
           node --input-type=module --check < frontend/manage-liquidity.js
@@ -86,7 +108,7 @@ jobs:
                   if self.title_open and data.strip():
                       self.has_title = True
 
-          for path in (Path("frontend/index.html"), Path("frontend/create-token.html"), Path("frontend/create-liquidity.html"), Path("frontend/manage-liquidity.html"), Path("frontend/deploy-factory.html")):
+          for path in (Path("frontend/index.html"), Path("frontend/create-token.html"), Path("frontend/create-liquidity.html"), Path("frontend/manage-liquidity.html"), Path("frontend/deploy-factory.html"), Path("frontend/token-profile.html"), Path("frontend/token-metadata.html")):
               parser = Page()
               parser.feed(path.read_text(encoding="utf-8"))
               assert parser.has_title, f"{path}: missing title"

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07110f"><title>补录项目资料 · DexLaunchpad</title>
+<link rel="stylesheet" href="./token-metadata.css">
+<script src="./config.js"></script><script type="module" src="./token-metadata.js"></script>
+</head>
+<body><main class="shell">
+<header><a href="./index.html">DEXLAUNCHPAD</a><a href="./create-token.html">返回发币</a></header>
+<section class="intro"><p>PROJECT METADATA / UPDATE</p><h1>为已发行代币<br><em>补上 Logo 和项目资料。</em></h1><span>不需要重新部署合约。通过原始部署交易验证创建者后，将 Logo 与资料发布到 IPFS。</span></section>
+<section class="panel">
+<h2>代币合约信息</h2>
+<form id="metadata-form">
+<label>代币合约地址<input id="address" required spellcheck="false" value="0x8A352FDC5955e8456162b47dfbF8C737638a9e33"></label>
+<label>原始部署交易哈希<input id="tx-hash" required spellcheck="false" value="0xda6b042934149fb72e918f3eb2e2dc74d5eb64ef7c726f2f1072848eb6852add"></label>
+<button type="button" class="secondary" id="read-token">读取链上代币信息</button>
+<div class="token-row"><label>代币名称<input id="name" required maxlength="64"></label><label>代币符号<input id="symbol" required maxlength="16"></label></div>
+<h2>项目资料</h2>
+<label>代币 Logo（PNG / JPG / WebP，最大 1 MB）<input id="logo" type="file" accept="image/png,image/jpeg,image/webp" required></label>
+<label>项目简介<textarea id="description" maxlength="500" rows="3"></textarea></label>
+<label>官方网站<input id="website" type="url" placeholder="https://example.com"></label>
+<label>X / Twitter<input id="x" type="url" placeholder="https://x.com/yourproject"></label>
+<label>Telegram<input id="telegram" type="url" placeholder="https://t.me/yourproject"></label>
+<label>Discord<input id="discord" type="url" placeholder="https://discord.gg/yourproject"></label>
+<p class="hint">提交前会在 BNB 主网上核对部署交易、合约地址和部署者。所有资料公开存储在 IPFS。</p>
+<button id="publish" class="primary" type="submit">发布 / 更新项目资料</button>
+</form>
+<p id="status" role="status">先填写合约地址和原始部署交易哈希。</p><div id="result" hidden></div>
+</section><footer>DexLaunchpad · BNB Smart Chain</footer></main></body></html>

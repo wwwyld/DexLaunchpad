@@ -3,11 +3,18 @@ const $ = (id) => document.getElementById(id);
 const MAINNET_ID = 56n, MAINNET_HEX = "0x38";
 const RPC = "https://bsc-dataseed.bnbchain.org";
 const UINT256_MAX = (1n << 256n) - 1n;
-let wallet, provider, signer, account, artifact;
+let wallet, provider, signer, account, artifact, githubAccessToken = null;
 document.querySelector(".network").textContent = "BNB Smart Chain 主网";
 function status(message, kind = "") { const n = $("status"); n.textContent = message; n.dataset.kind = kind; }
 function shortAddress(a) { return a ? a.slice(0,6)+"..."+a.slice(-4) : ""; }
 function addLink(parent,label,url) { const a=document.createElement("a"); a.href=url; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent=label; parent.append(a); }
+async function refreshGitHubStatus() {
+  $("github-status").textContent="使用本地发布器上传资料，无需云端后端";
+  $("github-connect-button").textContent="查看本地发布器说明";
+}
+async function publishMetadata() {
+  throw new Error("请先下载资料包，再使用仓库 tools/publish-token-metadata.mjs 本地发布；纯静态网页无法安全地直接写入 GitHub。");
+}
 function getWallet() { const p=window.okxwallet||window.ethereum; if(!p?.request) throw new Error("未检测到 OKX 钱包，请从 OKX App Web3 钱包的 DApp 浏览器打开"); return p; }
 async function ensureMainnet() {
   let id=await wallet.request({method:"eth_chainId"});
@@ -41,7 +48,13 @@ function validate() {
   if(!Number.isInteger(decimals)||decimals<0||decimals>18) throw new Error("小数位数必须为 0–18");
   const supply=BigInt(raw);
   if(supply*10n**BigInt(decimals)>UINT256_MAX) throw new Error("发行总量超过 uint256 上限");
-  return {name,symbol,supply,decimals};
+  const description=$("project-description").value.trim();
+  if(!description || description.length>500) throw new Error("请填写项目简介（最多 500 字）");
+  const website=validateProjectUrl($("project-website").value,"官网");
+  const x=validateProjectUrl($("project-x").value,"X 链接");
+  const telegram=validateProjectUrl($("project-telegram").value,"Telegram 链接");
+  if(!website||!x||!telegram) throw new Error("请填写官网、X 和 Telegram 链接");
+  return {name,symbol,supply,decimals,description,website,x,telegram};
 }
 async function connectWallet() {
   wallet=getWallet(); await wallet.request({method:"eth_requestAccounts"});
@@ -53,45 +66,166 @@ async function connectWallet() {
   $("create-button").disabled=false; $("create-button").textContent="直接部署代币";
   status("已连接 BNB 主网。当前钱包可以直接部署自定义代币。","success");
 }
+function validateProjectUrl(value, label) {
+  const raw=value.trim(); if(!raw) return "";
+  let u; try { u=new URL(raw); } catch { throw new Error(label+"必须是有效网址"); }
+  if(u.protocol!=="https:" || u.username || u.password) throw new Error(label+"必须使用 HTTPS");
+  return u.toString();
+}
+function validateLogoFile(file) {
+  if(!file) throw new Error("请先上传代币 Logo");
+  if(file.size<1 || file.size>1024*1024) throw new Error("Logo 必须小于或等于 1 MB");
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type)) throw new Error("Logo 仅支持 PNG、JPG、WebP");
+}
+async function normalizeLogoFile(file) {
+  validateLogoFile(file);
+  const bitmap=await createImageBitmap(file);
+  try {
+    const canvas=document.createElement("canvas"); canvas.width=64; canvas.height=64;
+    const ctx=canvas.getContext("2d");
+    if(!ctx) throw new Error("当前浏览器无法处理 Logo 图片");
+    const scale=Math.min(64/bitmap.width,64/bitmap.height);
+    const width=Math.max(1,Math.round(bitmap.width*scale));
+    const height=Math.max(1,Math.round(bitmap.height*scale));
+    ctx.clearRect(0,0,64,64);
+    ctx.drawImage(bitmap,Math.round((64-width)/2),Math.round((64-height)/2),width,height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    if(!blob) throw new Error("Logo 图片转换失败");
+    return new File([blob],"token-logo-64.png",{type:"image/png"});
+  } finally { bitmap.close?.(); }
+}
+function addDownload(parent,label,blob,filename) {
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download=filename; a.textContent=label;
+  a.addEventListener("click",()=>setTimeout(()=>URL.revokeObjectURL(url),60000),{once:true});
+  parent.append(a);
+}
+function buildMetadata(v,address,txHash,creator) {
+  const website=validateProjectUrl($("project-website").value,"官网");
+  const x=validateProjectUrl($("project-x").value,"X 链接");
+  const telegram=validateProjectUrl($("project-telegram").value,"Telegram 链接");
+  const discord=validateProjectUrl($("project-discord").value,"Discord");
+  const publicLogoUrl="https://yuanlongdong.github.io/DexLaunchpad/tokens/56/"+address.toLowerCase()+"/token-logo-64.png";
+  return {
+    name:v.name,
+    symbol:v.symbol,
+    description:v.description,
+    image:publicLogoUrl,
+    logoURI:publicLogoUrl,
+    external_url:website,
+    website,
+    socials:{x,telegram,discord},
+    chainId:56,
+    address,
+    creator,
+    deploymentTx:txHash
+  };
+}
 async function deploy(event) {
-  event.preventDefault(); $("create-button").disabled=true; $("result").hidden=true;
+  event.preventDefault();
+  $("create-button").disabled=true;
+  $("result").hidden=true;
+  let deployedAddress="";
   try {
     if(!signer) await connectWallet();
     await ensureMainnet();
-    const v=validate(), a=await loadArtifact();
+
+    // Validate token and project fields locally. Metadata hosting must never block on-chain deployment.
+    const v=validate();
+    const normalizedLogo=await normalizeLogoFile($("token-logo").files?.[0]);
+    validateProjectUrl($("project-discord").value,"Discord");
+    $("logo-preview-status").textContent="Logo 已处理为 64×64 PNG；部署成功后可下载资料包。";
+
+    const a=await loadArtifact();
+    status("正在检查部署 Gas…","pending");
     const factory=new ethers.ContractFactory(a.abi,a.bytecode.object,signer);
     const request=await factory.getDeployTransaction(v.name,v.symbol,v.supply,v.decimals,account);
     const estimate=await provider.estimateGas({...request,from:account});
-    const gasLimit=estimate*125n/100n, fee=await provider.getFeeData(), price=fee.gasPrice??fee.maxFeePerGas;
+    const gasLimit=estimate*125n/100n;
+    const fee=await provider.getFeeData();
+    const price=fee.gasPrice??fee.maxFeePerGas;
     if(price==null) throw new Error("无法读取主网 Gas 价格");
     const required=gasLimit*price;
     const [walletBalance,mainBalance]=await Promise.all([provider.getBalance(account),readMainnetBalance(account)]);
     $("wallet-status").textContent="已连接："+shortAddress(account)+" · BSC 主网 "+ethers.formatEther(mainBalance)+" BNB";
     if(walletBalance!==mainBalance) status("钱包 RPC 与主网独立 RPC 余额不一致，按主网独立 RPC 核验值计算。","pending");
     if(mainBalance<required) throw new Error("BNB 主网余额不足：预估 Gas "+ethers.formatEther(required)+" BNB，当前 "+ethers.formatEther(mainBalance)+" BNB");
+
     status("部署交易已准备，请在 OKX 弹窗核对网络、合约创建和 Gas 后确认。","pending");
     const tx=await signer.sendTransaction({...request,gasLimit});
     status("交易已提交，等待 BNB 主网确认…","pending");
     const receipt=await tx.wait();
     if(!receipt||receipt.status!==1||!receipt.contractAddress) throw new Error("部署交易失败或回执缺少合约地址");
-    const address=ethers.getAddress(receipt.contractAddress), code=await provider.getCode(address);
-    if(!code||code==="0x") throw new Error("链上没有读取到新合约代码");
+    const address=ethers.getAddress(receipt.contractAddress);
+    deployedAddress=address;
+    const code=await provider.getCode(address);
+    if(!code||code==="0x") throw new Error("合约已部署，但链上没有读取到合约代码");
     const token=new ethers.Contract(address,a.abi,provider);
     const [name,symbol,decimals,total]=await Promise.all([token.name(),token.symbol(),token.decimals(),token.totalSupply()]);
     const expected=v.supply*10n**BigInt(v.decimals);
-    if(name!==v.name||symbol!==v.symbol||BigInt(decimals)!==BigInt(v.decimals)||total!==expected) throw new Error("合约已部署，但链上参数核验不一致");
-    const result=$("result"); result.replaceChildren();
-    const h=document.createElement("strong"); h.textContent="代币部署成功，链上参数核验通过";
-    const p=document.createElement("p"); p.textContent="合约地址："+address;
-    const t=document.createElement("p"); t.textContent="交易哈希："+tx.hash;
-    result.append(h,p,t); addLink(result,"查看合约 ↗","https://bscscan.com/address/"+address); result.append(document.createTextNode(" · ")); addLink(result,"查看交易 ↗","https://bscscan.com/tx/"+tx.hash);
-    result.hidden=false; status("部署成功！"+ethers.formatUnits(total,decimals)+" 枚代币已铸造至 "+account,"success");
-  } catch(e) { status(e?.shortMessage||e?.message||"部署失败","error"); }
-  finally { $("create-button").disabled=!signer; }
+    if(name!==v.name||symbol!==v.symbol||BigInt(decimals)!==BigInt(v.decimals)||total!==expected) {
+      throw new Error("合约已部署，但链上参数核验不一致；请保留交易哈希："+tx.hash);
+    }
+
+    const result=$("result");
+    result.replaceChildren();
+    const heading=document.createElement("strong");
+    heading.textContent="代币部署成功，链上参数核验通过";
+    const contract=document.createElement("p");
+    contract.textContent="合约地址："+address;
+    const transaction=document.createElement("p");
+    transaction.textContent="交易哈希："+tx.hash;
+    result.append(heading,contract,transaction);
+    addLink(result,"查看合约 ↗","https://bscscan.com/address/"+address);
+    result.append(document.createTextNode(" · "));
+    addLink(result,"查看交易 ↗","https://bscscan.com/tx/"+tx.hash);
+    result.append(document.createElement("br"));
+
+    try {
+      const metadata=buildMetadata(v,address,tx.hash,account);
+      const metadataBlob=new Blob([JSON.stringify(metadata,null,2)+"\n"],{type:"application/json;charset=utf-8"});
+      const logoBlob=new Blob([normalizedLogo],{type:"image/png"});
+      let published=null;
+      try { published=await publishMetadata(address,metadata,normalizedLogo); }
+      catch(publishError) {
+        const warning=document.createElement("p");
+        warning.textContent="本地发布器尚未执行："+(publishError?.message||"未知错误")+"。资料文件仍可下载，稍后可重新授权并发布。";
+        result.append(warning);
+      }
+      const message=document.createElement("p");
+      message.textContent=published
+        ? "项目资料已自动提交到 DexLaunchpad GitHub 仓库。GitHub Pages 更新需要等待发布流程完成。"
+        : "项目资料已整理完成。下载下面两个文件，手动上传到仓库 frontend/tokens/56/"+address.toLowerCase()+"/ 目录即可；请下载两个文件，并按 GITHUB_PUBLISHER.md 运行本地发布器。";
+      result.append(message);
+      addDownload(result,"下载代币资料 JSON",metadataBlob,"token-metadata.json");
+      result.append(document.createTextNode(" · "));
+      addDownload(result,"下载 64×64 Logo",logoBlob,"token-logo-64.png");
+      const note=document.createElement("p");
+      note.textContent=published
+        ? "GitHub 提交："+published.commit+"。Logo 地址："+published.logoUrl+"。公开页面可访问时间取决于 GitHub Pages 发布。平台收录仍需各平台独立索引。"
+        : "目标公开 Logo 地址："+ "https://yuanlongdong.github.io/DexLaunchpad/tokens/56/"+address.toLowerCase()+"/token-logo-64.png。部署成功不代表资料已公开或已被 OKX 等平台收录。";
+      result.append(note);
+      status(published ? "代币部署成功；项目资料已提交 GitHub，等待 Pages 发布。" : "代币部署成功；资料包已生成，尚未自动公开托管。","success");
+    } catch(metadataError) {
+      const warning=document.createElement("p");
+      warning.textContent="代币已部署，但资料包生成失败："+(metadataError?.message||"未知错误")+"。合约地址和交易哈希已保留。";
+      result.append(warning);
+      status("代币已部署；资料包生成失败。","error");
+    }
+    result.hidden=false;
+  } catch(e) {
+    const message=e?.shortMessage||e?.message||"部署失败";
+    status(deployedAddress ? message+"；已部署合约："+deployedAddress : message,"error");
+  } finally {
+    $("create-button").disabled=!signer;
+  }
 }
 $("connect-button").addEventListener("click",async()=>{try{await connectWallet();}catch(e){status(e?.shortMessage||e?.message||"连接失败","error");}});
+$("github-connect-button").addEventListener("click",()=>window.open("https://github.com/yuanlongdong/DexLaunchpad/blob/feature/token-metadata-logo/GITHUB_PUBLISHER.md","_blank","noopener"));
 $("create-form").addEventListener("submit",deploy);
+refreshGitHubStatus();
 try { wallet=getWallet(); wallet.on?.("accountsChanged",()=>location.reload()); wallet.on?.("chainChanged",()=>location.reload()); } catch {}
 $("creation-fee").textContent="0 BNB（直接部署，无 Factory 服务费）";
 $("create-button").disabled=true; $("create-button").textContent="连接钱包后直接部署";
-status("本页面直接部署 LaunchToken，无需部署 TokenFactory。请连接 OKX 钱包。");
+status("填写代币和项目资料后即可直接部署；无需配置 Cloudflare。资料文件会在部署成功后生成下载。");

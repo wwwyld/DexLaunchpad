@@ -7,13 +7,13 @@
   <title>DexLaunchpad · 一键发币</title>
   <link rel="stylesheet" href="./create-token.css">
   <script src="./config.js?v=mainnet-local-config-1"></script>
-  <script type="module" src="./create-token.js?v=direct-token-v3"></script>
+  <script type="module" src="./create-token.js?v=local-publisher-v1"></script>
 </head>
 <body>
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="./index.html"><span class="brand-mark">D</span> DexLaunchpad</a>
-      <nav class="topbar-nav"><a href="./index.html">返回首页</a><a class="current-link" href="#create-panel">直接部署代币</a><span class="network">BNB Smart Chain</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到浅色主题"><span id="theme-icon">☼</span><span id="theme-label">深色</span></button></nav>
+      <nav class="topbar-nav"><a href="./index.html">返回首页</a><a href="./token-metadata.html">完善已有代币资料</a><a class="current-link" href="#create-panel">直接部署代币</a><span class="network">BNB Smart Chain</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到浅色主题"><span id="theme-icon">☼</span><span id="theme-label">深色</span></button></nav>
     </header>
     <section class="hero">
       <p class="eyebrow"><span></span> PROJECT LAUNCH / STEP 01</p>
@@ -34,9 +34,28 @@
           <label>发行总量<input id="token-supply" inputmode="numeric" type="text" pattern="[0-9]+" min="1" value="2400000" required></label>
           <label>小数位数<select id="token-decimals"><option selected>18</option><option>9</option><option>6</option><option>0</option></select></label>
         </div>
+        <section class="metadata-fields" aria-labelledby="metadata-title">
+          <div class="metadata-heading"><strong id="metadata-title">项目资料（用于 Logo 和官网展示）</strong><span>链下公开资料</span></div>
+          <label class="logo-field">代币 Logo（PNG / JPG / WebP，最大 1 MB）
+            <input id="token-logo" type="file" accept="image/png,image/jpeg,image/webp" required>
+            <small id="logo-preview-status">请上传清晰的项目 Logo；系统会自动转换为 64×64 PNG。</small>
+          </label>
+          <label>项目简介<textarea id="project-description" maxlength="500" rows="3" required placeholder="用几句话介绍你的项目"></textarea></label>
+          <label>官方网站<input id="project-website" type="url" maxlength="500" required placeholder="https://example.com"></label>
+          <div class="field-row">
+            <label>X / Twitter<input id="project-x" type="url" maxlength="500" required placeholder="https://x.com/yourproject"></label>
+            <label>Telegram<input id="project-telegram" type="url" maxlength="500" required placeholder="https://t.me/yourproject"></label>
+          </div>
+          <label>Discord（选填）<input id="project-discord" type="url" maxlength="500" placeholder="https://discord.gg/yourproject"></label>
+          <p class="metadata-hint">Logo、简介、官网、X 和 Telegram 均为必填。发币成功后下载 JSON 和 64×64 Logo，再运行本地发布器提交到公开仓库。无需 Vercel、Cloudflare 或其他托管后端。请勿填写私人信息。</p>
+        </section>
         <div class="fee-row"><span>部署方式</span><strong id="creation-fee">0 BNB（直接部署）</strong></div>
         <button class="primary" id="create-button" type="submit" disabled>连接钱包后直接部署</button>
       </form>
+      <div class="wallet-row">
+        <button class="secondary" id="github-connect-button" type="button">本地发布器使用说明</button>
+        <span id="github-status">正在检查 GitHub 授权…</span>
+      </div>
       <div class="wallet-row">
         <button class="secondary" id="connect-button" type="button">连接钱包</button>
         <span id="wallet-status">尚未连接钱包</span>

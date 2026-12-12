@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07110f">
+  <meta name="description" content="DexLaunchpad 项目资料页与代币收录助手">
+  <title>项目资料 · DexLaunchpad</title>
+  <link rel="stylesheet" href="./token-profile.css">
+  <script type="module" src="./token-profile.js"></script>
+</head>
+<body>
+  <main class="profile-shell">
+    <header><a class="brand" href="./index.html">D <span>DEXLAUNCHPAD</span></a><span>BNB SMART CHAIN</span></header>
+    <section id="loading" class="panel">正在加载项目资料…</section>
+    <section id="error" class="panel error" hidden></section>
+    <article id="profile" class="panel" hidden>
+      <img id="logo" class="logo" alt="Token logo">
+      <p class="eyebrow">TOKEN PROJECT</p>
+      <h1 id="name"></h1>
+      <p id="symbol" class="symbol"></p>
+      <p id="description" class="description"></p>
+      <div class="links" id="links"></div>
+      <div class="contract"><span>BNB Chain 合约地址</span><code id="address"></code><a id="explorer" target="_blank" rel="noopener noreferrer">BscScan ↗</a></div>
+      <p class="footnote">项目资料公开存储于 Cloudflare R2。DexLaunchpad 不代表项目方背书，请自行核验合约地址与项目风险。</p>
+    </article>
+    <section id="submission" class="panel submission-panel" hidden>
+      <p class="eyebrow">TOKEN LISTING ASSISTANT</p>
+      <h2>代币资料提交中心</h2>
+      <p class="submission-intro">把已经发布的项目资料整理成一份提交清单。你只需按官方流程完成验证并提交，不必重新整理 Logo 和链接。</p>
+      <div class="submission-actions">
+        <a class="action-link" href="https://bscscan.com/tokenupdate" target="_blank" rel="noopener noreferrer">打开 BscScan 官方 Token Update ↗</a>
+        <button id="copy-submission" type="button">复制提交资料</button>
+      </div>
+      <div class="checklist">
+        <label><input type="checkbox"> 已在 BscScan 验证并发布合约源码</label>
+        <label><input type="checkbox"> 已使用部署钱包完成合约地址所有权验证</label>
+        <label><input type="checkbox"> 已在官方 Token Update 页面提交资料</label>
+      </div>
+      <label class="submission-label" for="submission-text">可复制的资料摘要</label>
+      <textarea id="submission-text" rows="12" readonly></textarea>
+      <p id="copy-status" class="copy-status" role="status">以上勾选仅用于本次页面提醒，不会自动提交或保存。不要在任何地方提供私钥或助记词。</p>
+      <p class="submission-note">BscScan 会审核申请；资料发布到 IPFS 不等于已被 BscScan、OKX 或其他钱包收录。钱包和行情平台有各自的索引规则。</p>
+    </section>
+    <footer>由 <a href="./index.html">DexLaunchpad</a> 提供项目资料页 · Cloudflare R2</footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name = "dexlaunchpad-metadata"
+main = "src/index.js"
+compatibility_date = "2026-12-13"
+
+[[r2_buckets]]
+binding = "TOKEN_ASSETS"
+bucket_name = "dexlaunchpad-token-assets"
+
+[[ratelimits]]
+name = "UPLOAD_LIMITER"
+namespace_id = "2026121301"
+simple = { limit = 10, period = 60 }
+
+[[durable_objects.bindings]]
+name = "AUTH_NONCES"
+class_name = "TokenAuthNonceStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TokenAuthNonceStore"]
