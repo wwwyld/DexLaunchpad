@@ -1,4 +1,4 @@
-import { clearCookie, originAllowed, send } from "./_github.js";
+import { clearCookie, originAllowed, send } from "../lib/github.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Method Not Allowed" });
