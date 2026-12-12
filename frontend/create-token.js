@@ -94,11 +94,8 @@ async function deploy(event) {
     await ensureMainnet();
     const v=validate();
     const logoFile=$("token-logo").files?.[0];
-    for(const id of ["project-website","project-x","project-telegram","project-discord"]) validateProjectUrl($(id).value,id);
     const a=await loadArtifact();
-    status("正在安全上传 Logo 至 IPFS…","pending");
-    const logo=await uploadLogo(logoFile);
-    $("logo-preview-status").textContent="Logo 已上传至 IPFS："+logo.cid;
+    status("正在准备代币部署交易…","pending");
     const factory=new ethers.ContractFactory(a.abi,a.bytecode.object,signer);
     const request=await factory.getDeployTransaction(v.name,v.symbol,v.supply,v.decimals,account);
     const estimate=await provider.estimateGas({...request,from:account});
@@ -127,7 +124,9 @@ async function deploy(event) {
     result.append(h,p,t); addLink(result,"查看合约 ↗","https://bscscan.com/address/"+address); result.append(document.createTextNode(" · ")); addLink(result,"查看交易 ↗","https://bscscan.com/tx/"+tx.hash);
     result.append(document.createElement("br"));
     try {
-      status("代币已部署，正在发布官网、Logo 和社交资料…","pending");
+      status("代币已部署，正在上传 Logo 并发布项目资料…","pending");
+      const logo=await uploadLogo(logoFile);
+      $("logo-preview-status").textContent="Logo 已上传至 IPFS："+logo.cid;
       const metadata=await publishMetadata(v,address,logo,tx.hash,account);
       const m=document.createElement("p"); m.textContent="项目资料已发布至 IPFS："; result.append(m);
       addLink(result,"查看代币元数据 ↗",metadata.gatewayUrl);
