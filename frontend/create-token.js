@@ -3,36 +3,107 @@ const $ = (id) => document.getElementById(id);
 const MAINNET_ID = 56n, MAINNET_HEX = "0x38";
 const RPC = "https://bsc-dataseed.bnbchain.org";
 const UINT256_MAX = (1n << 256n) - 1n;
-let wallet, provider, signer, account, artifact;
+let wallet, provider, signer, account, artifact, githubAccessToken = null;
 document.querySelector(".network").textContent = "BNB Smart Chain 主网";
 function status(message, kind = "") { const n = $("status"); n.textContent = message; n.dataset.kind = kind; }
 function shortAddress(a) { return a ? a.slice(0,6)+"..."+a.slice(-4) : ""; }
 function addLink(parent,label,url) { const a=document.createElement("a"); a.href=url; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent=label; parent.append(a); }
+const GITHUB_CLIENT_ID = window.DEX_LAUNCHPAD_CONFIG?.githubClientId || "";
+const GITHUB_REPOSITORY = "yuanlongdong/DexLaunchpad";
+const GITHUB_BRANCH = "main";
+const githubHeaders = (token) => ({
+  Accept:"application/vnd.github+json",
+  Authorization:"Bearer "+token,
+  "X-GitHub-Api-Version":"2022-11-28"
+});
+async function githubApi(path, token, options={}) {
+  const response=await fetch("https://api.github.com"+path,{
+    ...options,
+    headers:{...githubHeaders(token),...(options.headers||{})}
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.message||("GitHub API 错误 "+response.status));
+  return data;
+}
 async function refreshGitHubStatus() {
-  const label=$("github-status");
-  try {
-    const response=await fetch("/api/github-status",{credentials:"same-origin",cache:"no-store"});
-    if(!response.ok) throw new Error("自动发布服务尚未部署");
-    const data=await response.json();
-    label.textContent=data.connected ? "已连接 GitHub："+data.account+" · 发币后自动发布" : "尚未连接 GitHub";
-    $("github-connect-button").textContent=data.connected ? "重新授权 GitHub" : "连接 GitHub 自动发布";
-  } catch {
-    label.textContent="自动发布服务尚未部署；目前可下载资料包";
-    $("github-connect-button").textContent="等待 Vercel 服务部署";
+  $("github-status").textContent=githubAccessToken ? "GitHub 已授权（当前页面会话）" : "尚未连接 GitHub";
+  $("github-connect-button").textContent=githubAccessToken ? "重新连接 GitHub" : "连接 GitHub 自动发布";
+}
+async function connectGitHub() {
+  if(!GITHUB_CLIENT_ID) throw new Error("尚未配置 GitHub App Client ID。请先按仓库 GITHUB_APP_SETUP.md 创建 GitHub App 并填写 frontend/config.js。");
+  const form=new URLSearchParams({client_id:GITHUB_CLIENT_ID,scope:""});
+  const deviceResponse=await fetch("https://github.com/login/device/code",{
+    method:"POST",
+    headers:{"Accept":"application/json","Content-Type":"application/x-www-form-urlencoded"},
+    body:form.toString()
+  });
+  const device=await deviceResponse.json();
+  if(!deviceResponse.ok||device.error) throw new Error(device.error_description||device.error||"无法启动 GitHub 授权");
+  const codeWindow=window.open(device.verification_uri,"_blank","noopener");
+  $("github-status").textContent="请在 GitHub 输入设备码："+device.user_code;
+  status("请在新打开的 GitHub 页面输入设备码 "+device.user_code+"，授权 DexLaunchpad。","pending");
+  if(!codeWindow) window.prompt("请打开 "+device.verification_uri+" 并输入此设备码：",device.user_code);
+  let interval=Math.max(Number(device.interval)||5,5);
+  const deadline=Date.now()+Number(device.expires_in||900)*1000;
+  while(Date.now()<deadline) {
+    await new Promise(resolve=>setTimeout(resolve,interval*1000));
+    const poll=await fetch("https://github.com/login/oauth/access_token",{
+      method:"POST",
+      headers:{"Accept":"application/json","Content-Type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({
+        client_id:GITHUB_CLIENT_ID,
+        device_code:device.device_code,
+        grant_type:"urn:ietf:params:oauth:grant-type:device_code"
+      }).toString()
+    });
+    const auth=await poll.json();
+    if(auth.access_token) {
+      githubAccessToken=auth.access_token;
+      try {
+        const repo=await githubApi("/repos/"+GITHUB_REPOSITORY,githubAccessToken);
+        if(repo.full_name.toLowerCase()!==GITHUB_REPOSITORY.toLowerCase()) throw new Error("GitHub 仓库身份不匹配");
+      } catch(error) {
+        githubAccessToken=null;
+        throw new Error("授权成功但无法访问目标仓库。请确认 GitHub App 已安装到 "+GITHUB_REPOSITORY+"，且 Contents 权限为 Read and write。"+error.message);
+      }
+      $("github-status").textContent="已授权 GitHub："+GITHUB_REPOSITORY;
+      $("github-connect-button").textContent="重新连接 GitHub";
+      status("GitHub 授权成功。发币成功后将直接提交 Logo 和项目资料。","success");
+      return;
+    }
+    if(auth.error==="authorization_pending") continue;
+    if(auth.error==="slow_down") { interval+=5; continue; }
+    throw new Error(auth.error_description||auth.error||"GitHub 授权失败");
   }
+  throw new Error("设备码已过期，请重新连接 GitHub");
+}
+async function putGitHubFile(path, contentBase64, message) {
+  let sha;
+  try { sha=(await githubApi("/repos/"+GITHUB_REPOSITORY+"/contents/"+path+"?ref="+encodeURIComponent(GITHUB_BRANCH),githubAccessToken)).sha; }
+  catch(error) { if(!String(error.message).includes("Not Found")) throw error; }
+  const body={message,content:contentBase64,branch:GITHUB_BRANCH};
+  if(sha) body.sha=sha;
+  return githubApi("/repos/"+GITHUB_REPOSITORY+"/contents/"+path,githubAccessToken,{
+    method:"PUT",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(body)
+  });
 }
 async function publishMetadata(address,metadata,logoFile) {
+  if(!githubAccessToken) throw new Error("请先连接 GitHub 自动发布");
   const bytes=new Uint8Array(await logoFile.arrayBuffer());
   let binary="";
   for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-  const response=await fetch("/api/github-publish",{
-    method:"POST",credentials:"same-origin",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({address,metadata,logoBase64:btoa(binary)})
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(data.error||"GitHub 自动发布失败");
-  return data;
+  const base64=btoa(binary);
+  const logoUrl="https://yuanlongdong.github.io/DexLaunchpad/tokens/56/"+address.toLowerCase()+"/token-logo-64.png";
+  metadata.image=logoUrl; metadata.logoURI=logoUrl;
+  const folder="frontend/tokens/56/"+address.toLowerCase()+"/";
+  const logoResult=await putGitHubFile(folder+"token-logo-64.png",base64,"Publish token logo "+address);
+  const metadataBytes=new TextEncoder().encode(JSON.stringify(metadata,null,2)+"\\n");
+  let metadataBinary="";
+  for(let i=0;i<metadataBytes.length;i+=0x8000) metadataBinary+=String.fromCharCode(...metadataBytes.subarray(i,i+0x8000));
+  const metadataResult=await putGitHubFile(folder+"token-metadata.json",btoa(metadataBinary),"Publish token metadata "+address);
+  return {commit:metadataResult.commit.sha,logoCommit:logoResult.commit.sha,logoUrl};
 }
 function getWallet() { const p=window.okxwallet||window.ethereum; if(!p?.request) throw new Error("未检测到 OKX 钱包，请从 OKX App Web3 钱包的 DApp 浏览器打开"); return p; }
 async function ensureMainnet() {
@@ -241,7 +312,7 @@ async function deploy(event) {
   }
 }
 $("connect-button").addEventListener("click",async()=>{try{await connectWallet();}catch(e){status(e?.shortMessage||e?.message||"连接失败","error");}});
-$("github-connect-button").addEventListener("click",()=>{window.location.assign("/api/github-login");});
+$("github-connect-button").addEventListener("click",async()=>{ $("github-connect-button").disabled=true; try { await connectGitHub(); } catch(e) { $("github-status").textContent=e.message; status(e.message,"error"); } finally { $("github-connect-button").disabled=false; }});
 $("create-form").addEventListener("submit",deploy);
 refreshGitHubStatus();
 try { wallet=getWallet(); wallet.on?.("accountsChanged",()=>location.reload()); wallet.on?.("chainChanged",()=>location.reload()); } catch {}
