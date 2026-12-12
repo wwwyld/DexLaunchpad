@@ -37,6 +37,27 @@ function isValidLogo(bytes, type) {
   if (type === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4))==="RIFF" && String.fromCharCode(...bytes.slice(8,12))==="WEBP";
   return false;
 }
+async function bscRpc(env, method, params) {
+  const r = await fetch(env.BSC_RPC_URL || "https://bsc-dataseed.bnbchain.org", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || data.error || !data.result) throw new Error("Unable to verify deployment transaction on BNB Chain");
+  return data.result;
+}
+async function verifyDeployment(env, address, creator, txHash) {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(creator)) throw new Error("Invalid creator wallet address");
+  if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("Invalid deployment transaction hash");
+  const [chainId, receipt, tx] = await Promise.all([
+    bscRpc(env, "eth_chainId", []),
+    bscRpc(env, "eth_getTransactionReceipt", [txHash]),
+    bscRpc(env, "eth_getTransactionByHash", [txHash])
+  ]);
+  if (chainId !== "0x38" || !receipt || !tx || receipt.status !== "0x1") throw new Error("Deployment transaction is not a successful BNB Chain mainnet transaction");
+  if (!receipt.contractAddress || receipt.contractAddress.toLowerCase() !== address.toLowerCase()) throw new Error("Deployment transaction does not create the supplied token contract");
+  if (!tx.from || tx.from.toLowerCase() !== creator.toLowerCase()) throw new Error("Creator wallet does not match the on-chain deployer");
+}
 async function pinataUploadFile(env, file, bytes) {
   const body = new FormData();
   body.append("file", new Blob([bytes], { type: file.type }), file.name || "token-logo");
@@ -102,6 +123,9 @@ export default {
         const address = cleanText(input.address, 42, "address");
         if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new Error("Invalid token contract address");
         if (Number(input.chainId) !== 56) throw new Error("Only BNB Smart Chain mainnet (56) is supported");
+        const creator = cleanText(input.creator, 42, "creator");
+        const txHash = cleanText(input.txHash, 66, "txHash");
+        await verifyDeployment(env, address, creator, txHash);
         const logoCid = cleanText(input.logoCid, 100, "logoCid");
         if (!/^bafy[a-zA-Z0-9]+$/.test(logoCid) && !/^Qm[a-zA-Z0-9]{44}$/.test(logoCid)) throw new Error("Invalid IPFS logo CID");
         const website = httpsUrl(input.website, "website");
@@ -111,7 +135,7 @@ export default {
         const metadata = {
           name, symbol, description, image: "ipfs://" + logoCid,
           logoURI: "ipfs://" + logoCid,
-          chainId: 56, address,
+          chainId: 56, address, creator, deploymentTx: txHash,
           website,
           socials: { x, telegram, discord },
           external_url: website || undefined
