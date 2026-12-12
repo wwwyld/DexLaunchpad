@@ -8,6 +8,32 @@ document.querySelector(".network").textContent = "BNB Smart Chain 主网";
 function status(message, kind = "") { const n = $("status"); n.textContent = message; n.dataset.kind = kind; }
 function shortAddress(a) { return a ? a.slice(0,6)+"..."+a.slice(-4) : ""; }
 function addLink(parent,label,url) { const a=document.createElement("a"); a.href=url; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent=label; parent.append(a); }
+async function refreshGitHubStatus() {
+  const label=$("github-status");
+  try {
+    const response=await fetch("/api/github-status",{credentials:"same-origin",cache:"no-store"});
+    if(!response.ok) throw new Error("自动发布服务尚未部署");
+    const data=await response.json();
+    label.textContent=data.connected ? "已连接 GitHub："+data.account+" · 发币后自动发布" : "尚未连接 GitHub";
+    $("github-connect-button").textContent=data.connected ? "重新授权 GitHub" : "连接 GitHub 自动发布";
+  } catch {
+    label.textContent="自动发布服务尚未部署；目前可下载资料包";
+    $("github-connect-button").textContent="等待 Vercel 服务部署";
+  }
+}
+async function publishMetadata(address,metadata,logoFile) {
+  const bytes=new Uint8Array(await logoFile.arrayBuffer());
+  let binary="";
+  for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  const response=await fetch("/api/github-publish",{
+    method:"POST",credentials:"same-origin",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({address,metadata,logoBase64:btoa(binary)})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error||"GitHub 自动发布失败");
+  return data;
+}
 function getWallet() { const p=window.okxwallet||window.ethereum; if(!p?.request) throw new Error("未检测到 OKX 钱包，请从 OKX App Web3 钱包的 DApp 浏览器打开"); return p; }
 async function ensureMainnet() {
   let id=await wallet.request({method:"eth_chainId"});
@@ -179,16 +205,27 @@ async function deploy(event) {
       const metadata=buildMetadata(v,address,tx.hash,account);
       const metadataBlob=new Blob([JSON.stringify(metadata,null,2)+"\n"],{type:"application/json;charset=utf-8"});
       const logoBlob=new Blob([normalizedLogo],{type:"image/png"});
+      let published=null;
+      try { published=await publishMetadata(address,metadata,normalizedLogo); }
+      catch(publishError) {
+        const warning=document.createElement("p");
+        warning.textContent="自动发布未完成："+(publishError?.message||"未知错误")+"。资料文件仍可下载，稍后可重新授权并发布。";
+        result.append(warning);
+      }
       const message=document.createElement("p");
-      message.textContent="项目资料已整理完成。下载下面两个文件，并上传到仓库 frontend/tokens/56/"+address.toLowerCase()+"/ 目录；合并并发布 GitHub Pages 后，JSON 中的 Logo HTTPS 地址才会公开可访问。当前尚未自动上传。";
+      message.textContent=published
+        ? "项目资料已自动提交到 DexLaunchpad GitHub 仓库。GitHub Pages 更新需要等待发布流程完成。"
+        : "项目资料已整理完成。下载下面两个文件，手动上传到仓库 frontend/tokens/56/"+address.toLowerCase()+"/ 目录即可；自动发布需要先部署 Vercel 服务并连接 GitHub。";
       result.append(message);
       addDownload(result,"下载代币资料 JSON",metadataBlob,"token-metadata.json");
       result.append(document.createTextNode(" · "));
       addDownload(result,"下载 64×64 Logo",logoBlob,"token-logo-64.png");
       const note=document.createElement("p");
-      note.textContent="目标公开 Logo 地址："+ "https://yuanlongdong.github.io/DexLaunchpad/tokens/56/"+address.toLowerCase()+"/token-logo-64.png。请将两个文件一起放入上述目录；部署成功不代表资料已发布或已被 OKX 等平台收录。";
+      note.textContent=published
+        ? "GitHub 提交："+published.commit+"。Logo 地址："+published.logoUrl+"。公开页面可访问时间取决于 GitHub Pages 发布。平台收录仍需各平台独立索引。"
+        : "目标公开 Logo 地址："+ "https://yuanlongdong.github.io/DexLaunchpad/tokens/56/"+address.toLowerCase()+"/token-logo-64.png。部署成功不代表资料已公开或已被 OKX 等平台收录。";
       result.append(note);
-      status("代币部署成功；资料包已生成，但尚未公开托管或被交易所收录。","success");
+      status(published ? "代币部署成功；项目资料已提交 GitHub，等待 Pages 发布。" : "代币部署成功；资料包已生成，尚未自动公开托管。","success");
     } catch(metadataError) {
       const warning=document.createElement("p");
       warning.textContent="代币已部署，但资料包生成失败："+(metadataError?.message||"未知错误")+"。合约地址和交易哈希已保留。";
@@ -204,7 +241,9 @@ async function deploy(event) {
   }
 }
 $("connect-button").addEventListener("click",async()=>{try{await connectWallet();}catch(e){status(e?.shortMessage||e?.message||"连接失败","error");}});
+$("github-connect-button").addEventListener("click",()=>{window.location.assign("/api/github-login");});
 $("create-form").addEventListener("submit",deploy);
+refreshGitHubStatus();
 try { wallet=getWallet(); wallet.on?.("accountsChanged",()=>location.reload()); wallet.on?.("chainChanged",()=>location.reload()); } catch {}
 $("creation-fee").textContent="0 BNB（直接部署，无 Factory 服务费）";
 $("create-button").disabled=true; $("create-button").textContent="连接钱包后直接部署";
