@@ -49,6 +49,6 @@ exact origin to `ALLOWED_ORIGINS` in `src/index.js` and redeploy.
   `address`, `chainId: 56`, `logoCid`, `website`, `x`, `telegram`,
   and `discord`. Returns metadata CID and URL.
 
-After publishing the frontend, each successful metadata upload returns a hosted\nDexLaunchpad project profile URL (`frontend/token-profile.html?cid=...`). This\nprofile displays the uploaded logo, description, website/social links and BscScan\ncontract link, so a project can still have a public information page even if it\ndoes not own a separate website.\n\nThe ERC-20 contract is unchanged. Logo and website metadata are off-chain and
+The frontend includes `token-metadata.html` for adding or refreshing metadata\nfor an already deployed token. It reads the token name/symbol and verifies the\noriginal direct-deployment transaction before upload; it does not redeploy the\ncontract.\n\nAfter publishing the frontend, each successful metadata upload returns a hosted\nDexLaunchpad project profile URL (`frontend/token-profile.html?cid=...`). This\nprofile displays the uploaded logo, description, website/social links and BscScan\ncontract link, so a project can still have a public information page even if it\ndoes not own a separate website.\n\nThe ERC-20 contract is unchanged. Logo and website metadata are off-chain and
 do not automatically appear in every wallet or explorer; platform-specific
 listing/review remains separate.
