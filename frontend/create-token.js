@@ -42,7 +42,13 @@ function validate() {
   if(!Number.isInteger(decimals)||decimals<0||decimals>18) throw new Error("小数位数必须为 0–18");
   const supply=BigInt(raw);
   if(supply*10n**BigInt(decimals)>UINT256_MAX) throw new Error("发行总量超过 uint256 上限");
-  return {name,symbol,supply,decimals};
+  const description=$("project-description").value.trim();
+  if(!description || description.length>500) throw new Error("请填写项目简介（最多 500 字）");
+  const website=validateProjectUrl($("project-website").value,"官网");
+  const x=validateProjectUrl($("project-x").value,"X 链接");
+  const telegram=validateProjectUrl($("project-telegram").value,"Telegram 链接");
+  if(!website||!x||!telegram) throw new Error("请填写官网、X 和 Telegram 链接");
+  return {name,symbol,supply,decimals,description,website,x,telegram};
 }
 async function connectWallet() {
   wallet=getWallet(); await wallet.request({method:"eth_requestAccounts"});
@@ -113,7 +119,7 @@ function metadataAuthorizationMessage(input) {
 }
 async function publishMetadata(v,address,logo,txHash,creator) {
   const payload={
-    name:v.name,symbol:v.symbol,description: $("project-description").value.trim(),
+    name:v.name,symbol:v.symbol,description:v.description,
     address,creator,txHash,chainId:56,logoCid:logo.cid,
     website:validateProjectUrl($("project-website").value,"官网"),
     x:validateProjectUrl($("project-x").value,"X 链接"),
@@ -188,7 +194,7 @@ async function deploy(event) {
         result.append(document.createTextNode(" · "));
         const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
         addLink(result,"打开 DexLaunchpad 项目主页 ↗",profileUrl);
-        result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",logo.gatewayUrl);
+        result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",uploadedLogo.gatewayUrl);
         const copy=document.createElement("p"); copy.textContent="项目资料链接："+metadata.gatewayUrl; result.append(copy);
         status("代币部署成功，Logo 与项目资料已发布。部分钱包/浏览器仍需单独提交收录申请。","success");
       } catch(metadataError) {
