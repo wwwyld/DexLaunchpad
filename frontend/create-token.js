@@ -3,7 +3,6 @@ const $ = (id) => document.getElementById(id);
 const MAINNET_ID = 56n, MAINNET_HEX = "0x38";
 const RPC = "https://bsc-dataseed.bnbchain.org";
 const UINT256_MAX = (1n << 256n) - 1n;
-const METADATA_API = window.DEX_LAUNCHPAD_CONFIG?.metadataApiUrl || "";
 let wallet, provider, signer, account, artifact;
 document.querySelector(".network").textContent = "BNB Smart Chain 主网";
 function status(message, kind = "") { const n = $("status"); n.textContent = message; n.dataset.kind = kind; }
@@ -88,62 +87,32 @@ async function normalizeLogoFile(file) {
     return new File([blob],"token-logo-64.png",{type:"image/png"});
   } finally { bitmap.close?.(); }
 }
-async function uploadLogo(file) {
-  if(!METADATA_API || !/^https:\/\//.test(METADATA_API)) throw new Error("项目资料服务尚未配置，请先配置 Cloudflare Worker 地址。");
-  validateLogoFile(file);
-  const form=new FormData(); form.append("logo",file);
-  const r=await fetch(METADATA_API.replace(/\/$/,"")+"/api/logo",{method:"POST",body:form});
-  const data=await r.json().catch(()=>({}));
-  if(!r.ok || !data.ok || !data.cid) throw new Error(data.error||"Logo 上传失败");
-  return data;
+function addDownload(parent,label,blob,filename) {
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download=filename; a.textContent=label;
+  a.addEventListener("click",()=>setTimeout(()=>URL.revokeObjectURL(url),60000),{once:true});
+  parent.append(a);
 }
-function metadataAuthorizationMessage(input) {
-  return [
-    "DexLaunchpad Token Metadata Authorization",
-    "Version: 1",
-    "Chain ID: 56",
-    "Contract: " + input.address.toLowerCase(),
-    "Creator: " + input.creator.toLowerCase(),
-    "Deployment Transaction: " + input.txHash.toLowerCase(),
-    "Logo CID: " + input.logoCid,
-    "Name: " + input.name,
-    "Symbol: " + input.symbol,
-    "Description: " + input.description,
-    "Website: " + input.website,
-    "X: " + input.x,
-    "Telegram: " + input.telegram,
-    "Discord: " + input.discord,
-    "Nonce: " + input.nonce,
-    "Issued At: " + input.issuedAt
-  ].join("\n");
-}
-async function publishMetadata(v,address,logo,txHash,creator) {
-  const payload={
-    name:v.name,symbol:v.symbol,description:v.description,
-    address,creator,txHash,chainId:56,logoCid:logo.cid,
-    website:validateProjectUrl($("project-website").value,"官网"),
-    x:validateProjectUrl($("project-x").value,"X 链接"),
-    telegram:validateProjectUrl($("project-telegram").value,"Telegram 链接"),
-    discord:validateProjectUrl($("project-discord").value,"Discord 链接")
+function buildMetadata(v,address,txHash,creator) {
+  const website=validateProjectUrl($("project-website").value,"官网");
+  const x=validateProjectUrl($("project-x").value,"X 链接");
+  const telegram=validateProjectUrl($("project-telegram").value,"Telegram 链接");
+  const discord=validateProjectUrl($("project-discord").value,"Discord");
+  return {
+    name:v.name,
+    symbol:v.symbol,
+    description:v.description,
+    image:"token-logo-64.png",
+    logoURI:"token-logo-64.png",
+    external_url:website,
+    website,
+    socials:{x,telegram,discord},
+    chainId:56,
+    address,
+    creator,
+    deploymentTx:txHash
   };
-  const api=METADATA_API.replace(/\/$/,"");
-  status("请在钱包中签署代币资料授权（不消耗 Gas）…","pending");
-  const nonceResponse=await fetch(api+"/api/nonce",{
-    method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({address,creator,txHash})
-  });
-  const nonceData=await nonceResponse.json().catch(()=>({}));
-  if(!nonceResponse.ok||!nonceData.ok||!nonceData.nonce) throw new Error(nonceData.error||"获取钱包授权挑战失败");
-  const issuedAt=Date.now();
-  const auth={...payload,nonce:nonceData.nonce,issuedAt};
-  const signature=await signer.signMessage(metadataAuthorizationMessage(auth));
-  const r=await fetch(api+"/api/metadata",{
-    method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({...payload,nonce:auth.nonce,issuedAt,signature})
-  });
-  const data=await r.json().catch(()=>({}));
-  if(!r.ok||!data.ok||!data.gatewayUrl) throw new Error(data.error||"项目资料发布失败");
-  return data;
 }
 async function deploy(event) {
   event.preventDefault();
@@ -154,19 +123,11 @@ async function deploy(event) {
     if(!signer) await connectWallet();
     await ensureMainnet();
 
-    // Validate every required field and the metadata service before any on-chain action.
+    // Validate token and project fields locally. Metadata hosting must never block on-chain deployment.
     const v=validate();
     const normalizedLogo=await normalizeLogoFile($("token-logo").files?.[0]);
     validateProjectUrl($("project-discord").value,"Discord");
-    if(!METADATA_API || !/^https:\/\//.test(METADATA_API)) {
-      throw new Error("项目资料服务尚未配置，暂不能发币。请先完成 Cloudflare Worker 部署。");
-    }
-    const api=METADATA_API.replace(/\/$/,"");
-    const healthResponse=await fetch(api+"/health",{cache:"no-store"});
-    const health=await healthResponse.json().catch(()=>({}));
-    if(!healthResponse.ok || !health.ok || !health.storageReady || !health.authorizationReady) {
-      throw new Error("项目资料服务、R2 存储或授权存储未就绪，已阻止部署。");
-    }
+    $("logo-preview-status").textContent="Logo 已处理为 64×64 PNG；部署成功后可下载资料包。";
 
     const a=await loadArtifact();
     status("正在检查部署 Gas…","pending");
@@ -182,10 +143,6 @@ async function deploy(event) {
     $("wallet-status").textContent="已连接："+shortAddress(account)+" · BSC 主网 "+ethers.formatEther(mainBalance)+" BNB";
     if(walletBalance!==mainBalance) status("钱包 RPC 与主网独立 RPC 余额不一致，按主网独立 RPC 核验值计算。","pending");
     if(mainBalance<required) throw new Error("BNB 主网余额不足：预估 Gas "+ethers.formatEther(required)+" BNB，当前 "+ethers.formatEther(mainBalance)+" BNB");
-
-    status("正在上传 Logo 到项目资料库…","pending");
-    const uploadedLogo=await uploadLogo(normalizedLogo);
-    $("logo-preview-status").textContent="Logo 已上传："+uploadedLogo.cid;
 
     status("部署交易已准备，请在 OKX 弹窗核对网络、合约创建和 Gas 后确认。","pending");
     const tx=await signer.sendTransaction({...request,gasLimit});
@@ -218,23 +175,24 @@ async function deploy(event) {
     result.append(document.createElement("br"));
 
     try {
-      status("代币已部署，正在签署并发布 Logo、简介和官网资料…","pending");
-      const metadata=await publishMetadata(v,address,uploadedLogo,tx.hash,account);
-      const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
+      const metadata=buildMetadata(v,address,tx.hash,account);
+      const metadataBlob=new Blob([JSON.stringify(metadata,null,2)+"\\n"],{type:"application/json;charset=utf-8"});
+      const logoBlob=new Blob([normalizedLogo],{type:"image/png"});
       const message=document.createElement("p");
-      message.textContent="Logo、简介、官网、X 和 Telegram 已成功发布到项目资料库：";
+      message.textContent="项目资料已整理完成。下载下面两个文件，放在同一目录后即可作为公开资料包发布；目前尚未上传到公共托管平台。";
       result.append(message);
-      addLink(result,"打开项目主页 ↗",profileUrl);
+      addDownload(result,"下载代币资料 JSON",""+metadataBlob,"token-metadata.json");
       result.append(document.createTextNode(" · "));
-      addLink(result,"查看项目 JSON ↗",metadata.gatewayUrl);
-      result.append(document.createTextNode(" · "));
-      addLink(result,"查看 Logo ↗",uploadedLogo.gatewayUrl);
-      status("发币成功：链上代币已部署，Logo 和全部项目资料已发布。钱包平台收录仍需独立审核。","success");
+      addDownload(result,"下载 64×64 Logo",""+logoBlob,"token-logo-64.png");
+      const note=document.createElement("p");
+      note.textContent="JSON 中的 Logo 路径为 token-logo-64.png。将两个文件一起上传到同一个公开目录，再把 JSON 和 Logo 的公开 HTTPS 地址提交给钱包/行情平台。";
+      result.append(note);
+      status("代币部署成功；资料包已生成，但尚未公开托管或被交易所收录。","success");
     } catch(metadataError) {
       const warning=document.createElement("p");
-      warning.textContent="代币已部署，但项目资料发布失败："+(metadataError?.message||"未知错误")+"。合约地址和交易哈希已保留，可到“完善已有代币资料”页面重试。";
+      warning.textContent="代币已部署，但资料包生成失败："+(metadataError?.message||"未知错误")+"。合约地址和交易哈希已保留。";
       result.append(warning);
-      status("代币已部署；项目资料发布失败，请使用补录页面重试。","error");
+      status("代币已部署；资料包生成失败。","error");
     }
     result.hidden=false;
   } catch(e) {
@@ -249,4 +207,4 @@ $("create-form").addEventListener("submit",deploy);
 try { wallet=getWallet(); wallet.on?.("accountsChanged",()=>location.reload()); wallet.on?.("chainChanged",()=>location.reload()); } catch {}
 $("creation-fee").textContent="0 BNB（直接部署，无 Factory 服务费）";
 $("create-button").disabled=true; $("create-button").textContent="连接钱包后直接部署";
-status(METADATA_API ? "本页面直接部署 LaunchToken，并在部署后发布项目资料。请连接 OKX 钱包。" : "项目资料服务尚未配置。请先完成 Cloudflare Worker 部署并设置 metadataApiUrl。");
+status("填写代币和项目资料后即可直接部署；无需配置 Cloudflare。资料文件会在部署成功后生成下载。");
