@@ -190,13 +190,13 @@ async function deploy(event) {
       try { published=await publishMetadata(address,metadata,normalizedLogo); }
       catch(publishError) {
         const warning=document.createElement("p");
-        warning.textContent="自动发布未完成："+(publishError?.message||"未知错误")+"。资料文件仍可下载，稍后可重新授权并发布。";
+        warning.textContent="本地发布器尚未执行："+(publishError?.message||"未知错误")+"。资料文件仍可下载，稍后可重新授权并发布。";
         result.append(warning);
       }
       const message=document.createElement("p");
       message.textContent=published
         ? "项目资料已自动提交到 DexLaunchpad GitHub 仓库。GitHub Pages 更新需要等待发布流程完成。"
-        : "项目资料已整理完成。下载下面两个文件，手动上传到仓库 frontend/tokens/56/"+address.toLowerCase()+"/ 目录即可；自动发布需要先部署 Vercel 服务并连接 GitHub。";
+        : "项目资料已整理完成。下载下面两个文件，手动上传到仓库 frontend/tokens/56/"+address.toLowerCase()+"/ 目录即可；请下载两个文件，并按 GITHUB_PUBLISHER.md 运行本地发布器。";
       result.append(message);
       addDownload(result,"下载代币资料 JSON",metadataBlob,"token-metadata.json");
       result.append(document.createTextNode(" · "));
