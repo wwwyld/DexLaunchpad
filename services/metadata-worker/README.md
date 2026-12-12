@@ -1,40 +1,27 @@
 # DexLaunchpad 项目资料服务（Cloudflare 一套搞定）
 
-Logo 和代币 JSON 直接保存到 Cloudflare R2，不再使用 Pinata，不需要 JWT 或第二个平台账号。
+Logo 和代币 JSON 直接保存到 Cloudflare R2。不需要 Pinata、JWT 或第二个平台账号。
 
-## 第一次部署
+## 第一次部署：只运行一个命令
 
-在电脑安装 Node.js，然后打开项目目录：
+电脑安装 Node.js 后，在项目目录打开终端：
 
 ```bash
 cd services/metadata-worker
-npm install
-npx wrangler login
-npx wrangler r2 bucket create dexlaunchpad-token-assets
-npm run deploy
+npm run setup
 ```
 
-Cloudflare 登录只需做一次。R2 bucket 只需创建一次；Worker 首次部署会应用钱包授权 nonce 所需的 Durable Object migration。
+脚本会自动安装依赖、检查 Cloudflare 登录、在需要时打开一次浏览器授权、创建 R2 存储桶、部署 Worker，并把生成的 Worker 地址写入 `frontend/config.js`。
 
-部署成功后会得到一个地址，例如：
+之后只需把 `frontend/config.js` 的修改提交并推送到 GitHub。Cloudflare 登录只做第一次，之后更新 Worker 运行 `npm run deploy` 即可。
 
-```
-https://dexlaunchpad-metadata.<你的Cloudflare账号>.workers.dev
-```
+## 用户发币时
 
-把这个地址填入 `frontend/config.js` 的 `METADATA_API_URL`，然后发布 GitHub Pages。
-
-## 平时用户怎么用
-
-发币时上传 Logo、填写官网和简介。系统自动：
-1. 将 Logo 转成 64×64 PNG 并上传到 R2。
-2. 验证 BNB 主网部署交易和原始部署钱包。
-3. 让部署钱包签署一次资料授权（不消耗 Gas）。
-4. 将项目 JSON 保存到 R2，生成公开项目主页链接。
+上传 Logo、填写官网和简介。系统自动把 Logo 和资料存入 R2，验证 BNB 主网部署交易，并让部署钱包签署一次资料授权（不消耗 Gas），最后生成公开项目主页。
 
 已有代币可继续通过 `token-metadata.html` 补充资料。
 
-## 安全与说明
+## 说明
 
 - 不需要 Pinata、Pinata JWT 或任何密钥放进前端。
 - 钱包私钥始终留在钱包中；签名只是授权消息，不发送交易。
