@@ -75,6 +75,9 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") return response({ ok: true, service: "DexLaunchpad metadata API" }, 200, origin);
     if (request.method !== "POST") return response({ error: "Method not allowed" }, 405, origin);
+    const contentLength = Number(request.headers.get("Content-Length") || 0);
+    const maxBody = url.pathname === "/api/logo" ? MAX_LOGO_BYTES + 64 * 1024 : 16 * 1024;
+    if (contentLength > maxBody) return response({ error: "Request body is too large" }, 413, origin);
     const rate = await env.UPLOAD_LIMITER?.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
     if (rate && !rate.success) return response({ error: "Upload rate limit exceeded; try again later" }, 429, origin);
     if (!env.PINATA_JWT) return response({ error: "Server storage is not configured" }, 503, origin);
@@ -91,6 +94,7 @@ export default {
         return response({ ok: true, cid, ipfsUri: "ipfs://" + cid, gatewayUrl: "https://gateway.pinata.cloud/ipfs/" + cid }, 200, origin);
       }
       if (url.pathname === "/api/metadata") {
+        if (!request.headers.get("content-type")?.includes("application/json")) throw new Error("Content-Type must be application/json");
         const input = await request.json();
         const name = cleanText(input.name, 64, "name");
         const symbol = cleanText(input.symbol, 16, "symbol");
