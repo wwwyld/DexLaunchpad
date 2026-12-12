@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { appConfig, callbackUrl, setCookie } from "./_github.js";
+import { appConfig, callbackUrl, setCookie } from "../lib/github.js";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end("Method Not Allowed");
