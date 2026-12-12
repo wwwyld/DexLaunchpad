@@ -91,7 +91,7 @@ function publicAssetUrl(request, key) {
   return new URL("/public/" + key.split("/").map(encodeURIComponent).join("/"), request.url).toString();
 }
 async function getPublicAsset(env, key, origin) {
-  if (!/^(logos\\/[a-f0-9-]+\\.png|metadata\\/[a-f0-9-]+\\.json)$/.test(key)) {
+  if (!/^(logos\/[a-f0-9-]+\.png|metadata\/[a-f0-9-]+\.json)$/.test(key)) {
     return response({ error: "Not found" }, 404, origin);
   }
   const object = await env.TOKEN_ASSETS.get(key);
@@ -206,7 +206,7 @@ export default {
         if (address.toLowerCase() !== creator.toLowerCase()) throw new Error("Creator wallet must match the connected deployment wallet");
         await verifyDeployment(env, address, creator, txHash);
         const logoCid = cleanText(input.logoCid, 100, "logoCid");
-        if (!/^logos\\/[a-f0-9-]+\\.png$/.test(logoCid)) throw new Error("Invalid logo storage key");
+        if (!/^logos\/[a-f0-9-]+\.png$/.test(logoCid)) throw new Error("Invalid logo storage key");
         const website = httpsUrl(input.website, "website");
         const x = httpsUrl(input.x, "x");
         const telegram = httpsUrl(input.telegram, "telegram");
