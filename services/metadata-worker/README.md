@@ -14,7 +14,8 @@ commit the JWT or paste it into frontend JavaScript.
 Install Wrangler and run from this directory:
 
 ```bash
-npm install --global wrangler@latest\n# Rate Limiting API requires Wrangler 4.36.0 or later
+npm install --global wrangler@latest
+# Rate Limiting API requires Wrangler 4.36.0 or later
 wrangler login
 wrangler secret put PINATA_JWT
 wrangler deploy
@@ -25,7 +26,7 @@ Copy the deployed Worker URL, for example
 
 ## 3. Configure the frontend
 
-Set `metadataApiUrl` in `frontend/config.js` to the Worker origin (no trailing
+Set `METADATA_API_URL` in `frontend/config.js` to the Worker origin (no trailing
 slash), then publish GitHub Pages. The Worker allow-list currently includes
 `https://yuanlongdong.github.io`; if the site uses a custom domain, add that
 exact origin to `ALLOWED_ORIGINS` in `src/index.js` and redeploy.
@@ -46,9 +47,22 @@ exact origin to `ALLOWED_ORIGINS` in `src/index.js` and redeploy.
 - `GET /health`
 - `POST /api/logo`: multipart form field `logo`; returns CID and gateway URL.
 - `POST /api/metadata`: JSON containing `name`, `symbol`, `description`,
-  `address`, `chainId: 56`, `logoCid`, `website`, `x`, `telegram`,
-  and `discord`. Returns metadata CID and URL.
+  `address`, `creator`, `txHash`, `chainId: 56`, `logoCid`, `website`,
+  `x`, `telegram`, and `discord`. The Worker verifies that the successful BNB
+  Chain transaction created this exact contract and that `creator` is its
+  sender before pinning metadata. Returns metadata CID and URL.
 
-The frontend includes `token-metadata.html` for adding or refreshing metadata\nfor an already deployed token. It reads the token name/symbol and verifies the\noriginal direct-deployment transaction before upload; it does not redeploy the\ncontract.\n\nAfter publishing the frontend, each successful metadata upload returns a hosted\nDexLaunchpad project profile URL (`frontend/token-profile.html?cid=...`). This\nprofile displays the uploaded logo, description, website/social links and BscScan\ncontract link, so a project can still have a public information page even if it\ndoes not own a separate website.\n\nThe ERC-20 contract is unchanged. Logo and website metadata are off-chain and
+The frontend includes `token-metadata.html` for adding or refreshing metadata
+for an already deployed token. It reads the token name/symbol and verifies the
+original direct-deployment transaction before upload; it does not redeploy the
+contract.
+
+After publishing the frontend, each successful metadata upload returns a hosted
+DexLaunchpad project profile URL (`frontend/token-profile.html?cid=...`). This
+profile displays the uploaded logo, description, website/social links and BscScan
+contract link, so a project can still have a public information page even if it
+does not own a separate website.
+
+The ERC-20 contract is unchanged. Logo and website metadata are off-chain and
 do not automatically appear in every wallet or explorer; platform-specific
 listing/review remains separate.
