@@ -169,7 +169,7 @@ export default {
         const file = form.get("logo");
         if (!(file instanceof File)) throw new Error("Logo file is required");
         if (file.size < 1 || file.size > MAX_LOGO_BYTES) throw new Error("Logo must be between 1 byte and 1 MB");
-        if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Only PNG, JPEG and WebP logos are supported");
+        if (file.type !== "image/png") throw new Error("Logo must be normalized to PNG before upload");
         const bytes = new Uint8Array(await file.arrayBuffer());
         if (!isValidLogo(bytes, file.type)) throw new Error("Logo file content does not match its image type");
         const key = "logos/" + crypto.randomUUID() + ".png";
@@ -207,6 +207,7 @@ export default {
         await verifyDeployment(env, address, creator, txHash);
         const logoCid = cleanText(input.logoCid, 100, "logoCid");
         if (!/^logos\/[a-f0-9-]+\.png$/.test(logoCid)) throw new Error("Invalid logo storage key");
+        if (!await env.TOKEN_ASSETS.head(logoCid)) throw new Error("Uploaded logo was not found in Cloudflare R2");
         const website = httpsUrl(input.website, "website");
         const x = httpsUrl(input.x, "x");
         const telegram = httpsUrl(input.telegram, "telegram");
