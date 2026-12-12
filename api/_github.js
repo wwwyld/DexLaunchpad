@@ -108,12 +108,12 @@ async function requireInstallation(req) {
   const token = await installationToken(session.installationId);
   return { token, session };
 }
-async function putRepoFile(token, path, content, message) {
+async function putRepoFile(token, path, content, message, encoding = "utf8") {
   const ownerRepo = process.env.GITHUB_REPOSITORY || "yuanlongdong/DexLaunchpad";
   let sha;
   try { sha = (await github(`/repos/${ownerRepo}/contents/${path}`, token)).sha; }
   catch (error) { if (error.status !== 404) throw error; }
-  const body = { message, content: Buffer.from(content).toString("base64"), branch: process.env.GITHUB_BRANCH || "main" };
+  const body = { message, content: encoding === "base64" ? content : Buffer.from(content).toString("base64"), branch: process.env.GITHUB_BRANCH || "main" };
   if (sha) body.sha = sha;
   return github(`/repos/${ownerRepo}/contents/${path}`, token, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
