@@ -1,0 +1,7 @@
+name = "dexlaunchpad-metadata"
+main = "src/index.js"
+compatibility_date = "2026-12-13"
+
+[vars]
+# Set ALLOWED_ORIGIN only if you maintain a custom domain. The Worker currently
+# uses an explicit allow-list in src/index.js for GitHub Pages and local preview.
