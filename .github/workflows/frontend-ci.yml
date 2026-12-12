@@ -60,7 +60,7 @@ jobs:
           node --input-type=module --check < services/metadata-worker/src/index.js
           node --check services/metadata-worker/setup.mjs
           node --input-type=module --check < frontend/create-token.js
-          node --input-type=module --check < frontend/api/_github.js
+          node --input-type=module --check < frontend/lib/github.js
           node --input-type=module --check < frontend/api/github-login.js
           node --input-type=module --check < frontend/api/github-callback.js
           node --input-type=module --check < frontend/api/github-status.js
