@@ -71,10 +71,10 @@ async function uploadLogo(file) {
   if(!r.ok || !data.ok || !data.cid) throw new Error(data.error||"Logo 上传 IPFS 失败");
   return data;
 }
-async function publishMetadata(v,address,logo) {
+async function publishMetadata(v,address,logo,txHash,creator) {
   const payload={
     name:v.name,symbol:v.symbol,description:$("project-description").value.trim(),
-    address,chainId:56,logoCid:logo.cid,
+    address,creator,txHash,chainId:56,logoCid:logo.cid,
     website:validateProjectUrl($("project-website").value,"官网"),
     x:validateProjectUrl($("project-x").value,"X 链接"),
     telegram:validateProjectUrl($("project-telegram").value,"Telegram 链接"),
@@ -128,7 +128,7 @@ async function deploy(event) {
     result.append(document.createElement("br"));
     try {
       status("代币已部署，正在发布官网、Logo 和社交资料…","pending");
-      const metadata=await publishMetadata(v,address,logo);
+      const metadata=await publishMetadata(v,address,logo,tx.hash,account);
       const m=document.createElement("p"); m.textContent="项目资料已发布至 IPFS："; result.append(m);
       addLink(result,"查看代币元数据 ↗",metadata.gatewayUrl);
       result.append(document.createTextNode(" · "));
