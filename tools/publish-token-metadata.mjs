@@ -38,7 +38,7 @@ async function oauth(path, params) {
     body: new URLSearchParams(params)
   });
   const data = await response.json();
-  if (!response.ok || data.error) throw new Error(data.error_description || data.error || "GitHub OAuth failed");
+  if (!response.ok || (data.error && path !== "/login/oauth/access_token")) throw new Error(data.error_description || data.error || "GitHub OAuth failed");
   return data;
 }
 console.log("正在向 GitHub 申请设备授权码…");
