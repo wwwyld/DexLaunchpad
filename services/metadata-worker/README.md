@@ -14,7 +14,7 @@ commit the JWT or paste it into frontend JavaScript.
 Install Wrangler and run from this directory:
 
 ```bash
-npm install --global wrangler
+npm install --global wrangler@latest\n# Rate Limiting API requires Wrangler 4.36.0 or later
 wrangler login
 wrangler secret put PINATA_JWT
 wrangler deploy
