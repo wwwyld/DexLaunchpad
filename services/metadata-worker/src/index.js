@@ -75,6 +75,8 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") return response({ ok: true, service: "DexLaunchpad metadata API" }, 200, origin);
     if (request.method !== "POST") return response({ error: "Method not allowed" }, 405, origin);
+    const rate = await env.UPLOAD_LIMITER?.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
+    if (rate && !rate.success) return response({ error: "Upload rate limit exceeded; try again later" }, 429, origin);
     if (!env.PINATA_JWT) return response({ error: "Server storage is not configured" }, 503, origin);
     try {
       if (url.pathname === "/api/logo") {
