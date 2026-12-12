@@ -88,7 +88,7 @@ async function uploadLogo(file) {
   const form=new FormData(); form.append("logo",file);
   const r=await fetch(METADATA_API.replace(/\/$/,"")+"/api/logo",{method:"POST",body:form});
   const data=await r.json().catch(()=>({}));
-  if(!r.ok || !data.ok || !data.cid) throw new Error(data.error||"Logo 上传 IPFS 失败");
+  if(!r.ok || !data.ok || !data.cid) throw new Error(data.error||"Logo 上传失败");
   return data;
 }
 function metadataAuthorizationMessage(input) {
@@ -189,7 +189,7 @@ async function deploy(event) {
       const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
       addLink(result,"打开 DexLaunchpad 项目主页 ↗",profileUrl);
       result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",logo.gatewayUrl);
-      const copy=document.createElement("p"); copy.textContent="Metadata URI："+metadata.ipfsUri; result.append(copy);
+      const copy=document.createElement("p"); copy.textContent="项目资料链接："+metadata.ipfsUri; copy.textContent="项目资料链接："+metadata.gatewayUrl; result.append(copy);
       status("代币部署成功，Logo 与项目资料已发布。部分钱包/浏览器仍需单独提交收录申请。","success");
     } catch(metadataError) {
       const warning=document.createElement("p"); warning.textContent="代币已成功部署，但项目资料发布失败："+(metadataError?.message||"未知错误")+"。请保留合约地址，稍后重试资料发布。";
