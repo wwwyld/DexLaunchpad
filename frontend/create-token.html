@@ -7,7 +7,7 @@
   <title>DexLaunchpad · 一键发币</title>
   <link rel="stylesheet" href="./create-token.css">
   <script src="./config.js?v=mainnet-local-config-1"></script>
-  <script type="module" src="./create-token.js?v=github-auto-publish-v1"></script>
+  <script type="module" src="./create-token.js?v=github-device-flow-v1"></script>
 </head>
 <body>
   <main class="shell">
@@ -47,7 +47,7 @@
             <label>Telegram<input id="project-telegram" type="url" maxlength="500" required placeholder="https://t.me/yourproject"></label>
           </div>
           <label>Discord（选填）<input id="project-discord" type="url" maxlength="500" placeholder="https://discord.gg/yourproject"></label>
-          <p class="metadata-hint">Logo、简介、官网、X 和 Telegram 均为必填。连接 GitHub 并通过 Vercel 部署本页面后，发币成功即可自动将 JSON 和 64×64 Logo 提交到公开仓库；未连接时仍可下载资料包。请勿填写私人信息。</p>
+          <p class="metadata-hint">Logo、简介、官网、X 和 Telegram 均为必填。连接 GitHub 后，发币成功即可直接提交 JSON 和 64×64 Logo 到公开仓库；无需 Vercel、Cloudflare 或其他托管后端。首次需要安装专用 GitHub App。请勿填写私人信息。</p>
         </section>
         <div class="fee-row"><span>部署方式</span><strong id="creation-fee">0 BNB（直接部署）</strong></div>
         <button class="primary" id="create-button" type="submit" disabled>连接钱包后直接部署</button>
