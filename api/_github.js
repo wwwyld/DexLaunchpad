@@ -108,13 +108,36 @@ async function requireInstallation(req) {
   const token = await installationToken(session.installationId);
   return { token, session };
 }
-async function putRepoFile(token, path, content, message, encoding = "utf8") {
+async function putRepoFiles(token, files, message) {
   const ownerRepo = process.env.GITHUB_REPOSITORY || "yuanlongdong/DexLaunchpad";
-  let sha;
-  try { sha = (await github(`/repos/${ownerRepo}/contents/${path}`, token)).sha; }
-  catch (error) { if (error.status !== 404) throw error; }
-  const body = { message, content: encoding === "base64" ? content : Buffer.from(content).toString("base64"), branch: process.env.GITHUB_BRANCH || "main" };
-  if (sha) body.sha = sha;
-  return github(`/repos/${ownerRepo}/contents/${path}`, token, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const branch = process.env.GITHUB_BRANCH || "main";
+  const ref = await github(`/repos/${ownerRepo}/git/ref/heads/${encodeURIComponent(branch)}`, token);
+  const parentSha = ref.object.sha;
+  const parent = await github(`/repos/${ownerRepo}/git/commits/${parentSha}`, token);
+  const entries = [];
+  for (const file of files) {
+    const blob = await github(`/repos/${ownerRepo}/git/blobs`, token, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: file.content, encoding: file.encoding || "utf-8" })
+    });
+    entries.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
+  }
+  const tree = await github(`/repos/${ownerRepo}/git/trees`, token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ base_tree: parent.tree.sha, tree: entries })
+  });
+  const commit = await github(`/repos/${ownerRepo}/git/commits`, token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, tree: tree.sha, parents: [parentSha] })
+  });
+  await github(`/repos/${ownerRepo}/git/refs/heads/${encodeURIComponent(branch)}`, token, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sha: commit.sha, force: false })
+  });
+  return { commit, branch };
 }
-module.exports = { COOKIE, STATE_COOKIE, setCookie, clearCookie, encryptSession, decryptSession, parseCookies, origin, requireSameOrigin, sendJson, readBody, appJwt, github, installationToken, sessionFromRequest, requireInstallation, putRepoFile };
+module.exports = { COOKIE, STATE_COOKIE, setCookie, clearCookie, encryptSession, decryptSession, parseCookies, origin, requireSameOrigin, sendJson, readBody, appJwt, github, installationToken, sessionFromRequest, requireInstallation, putRepoFiles };
