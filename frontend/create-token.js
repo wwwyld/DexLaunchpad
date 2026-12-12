@@ -145,9 +145,8 @@ async function deploy(event) {
     if(!signer) await connectWallet();
     await ensureMainnet();
     const v=validate();
-    const logoFile=$("token-logo").files?.[0];
-    validateLogoFile(logoFile);
-    const normalizedLogo=await normalizeLogoFile(logoFile);
+    const logoFile=$("token-logo").files?.[0] || null;
+    const normalizedLogo=logoFile ? await normalizeLogoFile(logoFile) : null;
     for(const id of ["project-website","project-x","project-telegram","project-discord"]) validateProjectUrl($(id).value,id);
     const a=await loadArtifact();
     status("正在准备代币部署交易…","pending");
@@ -178,22 +177,31 @@ async function deploy(event) {
     const t=document.createElement("p"); t.textContent="交易哈希："+tx.hash;
     result.append(h,p,t); addLink(result,"查看合约 ↗","https://bscscan.com/address/"+address); result.append(document.createTextNode(" · ")); addLink(result,"查看交易 ↗","https://bscscan.com/tx/"+tx.hash);
     result.append(document.createElement("br"));
-    try {
-      status("代币已部署，正在上传 Logo 并发布项目资料…","pending");
-      const logo=await uploadLogo(normalizedLogo);
-      $("logo-preview-status").textContent="Logo 已上传："+logo.cid;
-      const metadata=await publishMetadata(v,address,logo,tx.hash,account);
-      const m=document.createElement("p"); m.textContent="项目资料已发布："; result.append(m);
-      addLink(result,"查看代币元数据 ↗",metadata.gatewayUrl);
-      result.append(document.createTextNode(" · "));
-      const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
-      addLink(result,"打开 DexLaunchpad 项目主页 ↗",profileUrl);
-      result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",logo.gatewayUrl);
-      const copy=document.createElement("p"); copy.textContent="项目资料链接："+metadata.gatewayUrl; result.append(copy);
-      status("代币部署成功，Logo 与项目资料已发布。部分钱包/浏览器仍需单独提交收录申请。","success");
-    } catch(metadataError) {
-      const warning=document.createElement("p"); warning.textContent="代币已成功部署，但项目资料发布失败："+(metadataError?.message||"未知错误")+"。请保留合约地址，稍后重试资料发布。";
-      result.append(warning); status("代币已部署；Logo/项目资料尚未发布。","error");
+    if(normalizedLogo && METADATA_API && /^https:\/\//.test(METADATA_API)) {
+      try {
+        status("代币已部署，正在上传 Logo 并发布项目资料…","pending");
+        const logo=await uploadLogo(normalizedLogo);
+        $("logo-preview-status").textContent="Logo 已上传："+logo.cid;
+        const metadata=await publishMetadata(v,address,logo,tx.hash,account);
+        const m=document.createElement("p"); m.textContent="项目资料已发布："; result.append(m);
+        addLink(result,"查看代币元数据 ↗",metadata.gatewayUrl);
+        result.append(document.createTextNode(" · "));
+        const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
+        addLink(result,"打开 DexLaunchpad 项目主页 ↗",profileUrl);
+        result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",logo.gatewayUrl);
+        const copy=document.createElement("p"); copy.textContent="项目资料链接："+metadata.gatewayUrl; result.append(copy);
+        status("代币部署成功，Logo 与项目资料已发布。部分钱包/浏览器仍需单独提交收录申请。","success");
+      } catch(metadataError) {
+        const warning=document.createElement("p"); warning.textContent="代币已成功部署，但项目资料发布失败："+(metadataError?.message||"未知错误")+"。请保留合约地址，稍后在“完善已有代币资料”页面重试。";
+        result.append(warning); status("代币已部署；Logo/项目资料尚未发布。","error");
+      }
+    } else {
+      const note=document.createElement("p");
+      note.textContent=normalizedLogo
+        ? "代币已部署成功。资料服务尚未配置，Logo 和官网资料暂未上传；可稍后在“完善已有代币资料”页面补充。"
+        : "代币已部署成功。未上传 Logo；可稍后在“完善已有代币资料”页面补充 Logo 和官网资料。";
+      result.append(note);
+      status("代币部署成功。项目资料可稍后补充。","success");
     }
     result.hidden=false;
   } catch(e) { status(e?.shortMessage||e?.message||"部署失败","error"); }
