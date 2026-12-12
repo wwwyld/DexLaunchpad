@@ -181,15 +181,15 @@ async function deploy(event) {
     try {
       status("代币已部署，正在上传 Logo 并发布项目资料…","pending");
       const logo=await uploadLogo(normalizedLogo);
-      $("logo-preview-status").textContent="Logo 已上传至 IPFS："+logo.cid;
+      $("logo-preview-status").textContent="Logo 已上传："+logo.cid;
       const metadata=await publishMetadata(v,address,logo,tx.hash,account);
-      const m=document.createElement("p"); m.textContent="项目资料已发布至 IPFS："; result.append(m);
+      const m=document.createElement("p"); m.textContent="项目资料已发布："; result.append(m);
       addLink(result,"查看代币元数据 ↗",metadata.gatewayUrl);
       result.append(document.createTextNode(" · "));
       const profileUrl=new URL("./token-profile.html?cid="+encodeURIComponent(metadata.cid),window.location.href).href;
       addLink(result,"打开 DexLaunchpad 项目主页 ↗",profileUrl);
       result.append(document.createTextNode(" · ")); addLink(result,"查看 Logo ↗",logo.gatewayUrl);
-      const copy=document.createElement("p"); copy.textContent="项目资料链接："+metadata.ipfsUri; copy.textContent="项目资料链接："+metadata.gatewayUrl; result.append(copy);
+      const copy=document.createElement("p"); copy.textContent="项目资料链接："+metadata.gatewayUrl; result.append(copy);
       status("代币部署成功，Logo 与项目资料已发布。部分钱包/浏览器仍需单独提交收录申请。","success");
     } catch(metadataError) {
       const warning=document.createElement("p"); warning.textContent="代币已成功部署，但项目资料发布失败："+(metadataError?.message||"未知错误")+"。请保留合约地址，稍后重试资料发布。";
