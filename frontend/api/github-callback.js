@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import {
   appConfig, callbackUrl, cookieMap, clearCookie, setCookie, seal,
   githubApi, REPO
-} from "./_github.js";
+} from "../lib/github.js";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end("Method Not Allowed");
