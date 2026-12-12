@@ -24,6 +24,7 @@ function cleanText(value, max, field) {
   if (typeof value !== "string") throw new Error(field + " must be a string");
   const v = value.trim();
   if (v.length > max) throw new Error(field + " is too long");
+  if (/[\\u0000-\\u001F\\u007F]/.test(v)) throw new Error(field + " contains unsupported control characters");
   return v;
 }
 function httpsUrl(value, field, optional = true) {
@@ -193,6 +194,7 @@ export default {
         const name = cleanText(input.name, 64, "name");
         const symbol = cleanText(input.symbol, 16, "symbol");
         const description = cleanText(input.description || "", 500, "description");
+        if (!name || !symbol) throw new Error("Token name and symbol are required");
         const address = cleanText(input.address, 42, "address");
         const creator = cleanText(input.creator, 42, "creator");
         const txHash = cleanText(input.txHash, 66, "txHash");
