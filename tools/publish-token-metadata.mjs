@@ -44,7 +44,7 @@ async function oauth(path, params) {
 console.log("正在向 GitHub 申请设备授权码…");
 const device = await oauth("/login/device/code", { client_id: clientId });
 console.log("\\n请在浏览器打开：" + device.verification_uri);
-console.log("输入设备码：" + device.user_code + "\\n");
+console.log("输入设备码：" + device.user_code + "\n");
 let token = null;
 let interval = Math.max(Number(device.interval) || 5, 5);
 const deadline = Date.now() + Number(device.expires_in || 900) * 1000;
@@ -94,7 +94,7 @@ const folder = "frontend/tokens/56/" + address.toLowerCase() + "/";
 console.log("正在上传 Logo…");
 const logoResult = await putFile(folder + "token-logo-64.png", logo, "Publish token logo " + address);
 console.log("正在上传 metadata…");
-const metadataResult = await putFile(folder + "token-metadata.json", Buffer.from(JSON.stringify(metadata, null, 2) + "\\n"), "Publish token metadata " + address);
+const metadataResult = await putFile(folder + "token-metadata.json", Buffer.from(JSON.stringify(metadata, null, 2) + "\n"), "Publish token metadata " + address);
 console.log("\\n上传成功。");
 console.log("Logo: " + logoUrl);
 console.log("Metadata: https://yuanlongdong.github.io/DexLaunchpad/tokens/56/" + address.toLowerCase() + "/token-metadata.json");
