@@ -76,10 +76,10 @@ async function publish(e){
   const issuedAt=Date.now(),auth={...payload,nonce:nd.nonce,issuedAt};
   const signature=await signer.signMessage(metadataAuthorizationMessage(auth));
   const r=await fetch(api+"/api/metadata",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...payload,nonce:nd.nonce,issuedAt,signature})});
-  const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||"元数据发布失败");
+  const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok||!d.gatewayUrl)throw Error(d.error||"元数据发布失败");
   const result=$("result");result.replaceChildren();const profile=new URL("./token-profile.html?cid="+encodeURIComponent(d.cid),location.href).href;
   const p=document.createElement("p");p.textContent="项目资料已发布。";result.append(p);
-  for(const [label,url] of [["打开 DexLaunchpad 项目主页",profile],["查看 IPFS 元数据",d.gatewayUrl],["查看 Logo",logo.gatewayUrl]]){const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label+" ↗";result.append(a);}
+  for(const [label,url] of [["打开 DexLaunchpad 项目主页",profile],["查看项目资料",d.gatewayUrl],["查看 Logo",logo.gatewayUrl]]){const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label+" ↗";result.append(a);}
   result.hidden=false;status("项目资料发布成功。钱包和行情平台可能仍需单独提交收录申请。");
  }catch(err){status(err?.message||"发布失败",true)}finally{$("publish").disabled=false;}
 }
