@@ -151,7 +151,18 @@ export default {
     }
     if (origin && !ALLOWED_ORIGINS.has(origin)) return response({ error: "Origin not allowed" }, 403, origin);
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") return response({ ok: true, service: "DexLaunchpad metadata API", storage: "Cloudflare R2" }, 200, origin);
+    if (request.method === "GET" && url.pathname === "/health") {
+      const storageReady = Boolean(env.TOKEN_ASSETS);
+      const authorizationReady = Boolean(env.AUTH_NONCES);
+      const ready = storageReady && authorizationReady;
+      return response({
+        ok: ready,
+        service: "DexLaunchpad metadata API",
+        storage: "Cloudflare R2",
+        storageReady,
+        authorizationReady
+      }, ready ? 200 : 503, origin);
+    }
     if (request.method === "GET" && url.pathname.startsWith("/public/")) {
       if (!env.TOKEN_ASSETS) return response({ error: "Cloudflare R2 storage is not configured" }, 503, origin);
       return getPublicAsset(env, url.pathname.slice("/public/".length), origin);
