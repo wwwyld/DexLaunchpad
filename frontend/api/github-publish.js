@@ -28,7 +28,9 @@ export default async function handler(req, res) {
     if (!metadata || metadata.chainId !== 56 || String(metadata.address || "").toLowerCase() !== address.toLowerCase()) {
       return send(res, 400, { error: "Metadata chain or contract address mismatch" });
     }
-    if (!/^[A-Za-z0-9._ -]{1,64}$/.test(String(metadata.name || "")) || !/^[A-Za-z0-9._-]{1,16}$/.test(String(metadata.symbol || ""))) {
+    if (typeof metadata.name !== "string" || !metadata.name.trim() || metadata.name.length > 64 ||
+        typeof metadata.symbol !== "string" || !metadata.symbol.trim() || metadata.symbol.length > 16 ||
+        /[\\u0000-\\u001f]/.test(metadata.name + metadata.symbol)) {
       return send(res, 400, { error: "Invalid token name or symbol" });
     }
     if (typeof metadata.description !== "string" || metadata.description.length > 500) {
