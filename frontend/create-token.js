@@ -65,6 +65,23 @@ function validateLogoFile(file) {
   if(file.size<1 || file.size>1024*1024) throw new Error("Logo 必须小于或等于 1 MB");
   if(!["image/png","image/jpeg","image/webp"].includes(file.type)) throw new Error("Logo 仅支持 PNG、JPG、WebP");
 }
+async function normalizeLogoFile(file) {
+  validateLogoFile(file);
+  const bitmap=await createImageBitmap(file);
+  try {
+    const canvas=document.createElement("canvas"); canvas.width=64; canvas.height=64;
+    const ctx=canvas.getContext("2d");
+    if(!ctx) throw new Error("当前浏览器无法处理 Logo 图片");
+    const scale=Math.min(64/bitmap.width,64/bitmap.height);
+    const width=Math.max(1,Math.round(bitmap.width*scale));
+    const height=Math.max(1,Math.round(bitmap.height*scale));
+    ctx.clearRect(0,0,64,64);
+    ctx.drawImage(bitmap,Math.round((64-width)/2),Math.round((64-height)/2),width,height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    if(!blob) throw new Error("Logo 图片转换失败");
+    return new File([blob],"token-logo-64.png",{type:"image/png"});
+  } finally { bitmap.close?.(); }
+}
 async function uploadLogo(file) {
   if(!METADATA_API || !/^https:\/\//.test(METADATA_API)) throw new Error("项目资料服务尚未配置，请先配置 Cloudflare Worker 地址。");
   validateLogoFile(file);
@@ -130,6 +147,7 @@ async function deploy(event) {
     const v=validate();
     const logoFile=$("token-logo").files?.[0];
     validateLogoFile(logoFile);
+    const normalizedLogo=await normalizeLogoFile(logoFile);
     for(const id of ["project-website","project-x","project-telegram","project-discord"]) validateProjectUrl($(id).value,id);
     const a=await loadArtifact();
     status("正在准备代币部署交易…","pending");
@@ -162,7 +180,7 @@ async function deploy(event) {
     result.append(document.createElement("br"));
     try {
       status("代币已部署，正在上传 Logo 并发布项目资料…","pending");
-      const logo=await uploadLogo(logoFile);
+      const logo=await uploadLogo(normalizedLogo);
       $("logo-preview-status").textContent="Logo 已上传至 IPFS："+logo.cid;
       const metadata=await publishMetadata(v,address,logo,tx.hash,account);
       const m=document.createElement("p"); m.textContent="项目资料已发布至 IPFS："; result.append(m);
