@@ -1,4 +1,7 @@
+import { verifyMessage } from "ethers";
+
 const MAX_LOGO_BYTES = 1024 * 1024;
+const AUTH_TTL_SECONDS = 5 * 60;
 const ALLOWED_ORIGINS = new Set([
   "https://yuanlongdong.github.io",
   "http://localhost:8000",
@@ -47,6 +50,7 @@ async function bscRpc(env, method, params) {
   return data.result;
 }
 async function verifyDeployment(env, address, creator, txHash) {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new Error("Invalid token contract address");
   if (!/^0x[0-9a-fA-F]{40}$/.test(creator)) throw new Error("Invalid creator wallet address");
   if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("Invalid deployment transaction hash");
   const [chainId, receipt, tx] = await Promise.all([
@@ -57,6 +61,30 @@ async function verifyDeployment(env, address, creator, txHash) {
   if (chainId !== "0x38" || !receipt || !tx || receipt.status !== "0x1") throw new Error("Deployment transaction is not a successful BNB Chain mainnet transaction");
   if (!receipt.contractAddress || receipt.contractAddress.toLowerCase() !== address.toLowerCase()) throw new Error("Deployment transaction does not create the supplied token contract");
   if (!tx.from || tx.from.toLowerCase() !== creator.toLowerCase()) throw new Error("Creator wallet does not match the on-chain deployer");
+}
+function metadataAuthorizationMessage(input) {
+  return [
+    "DexLaunchpad Token Metadata Authorization",
+    "Version: 1",
+    "Chain ID: 56",
+    "Contract: " + input.address.toLowerCase(),
+    "Creator: " + input.creator.toLowerCase(),
+    "Deployment Transaction: " + input.txHash.toLowerCase(),
+    "Logo CID: " + input.logoCid,
+    "Name: " + input.name,
+    "Symbol: " + input.symbol,
+    "Description: " + input.description,
+    "Website: " + input.website,
+    "X: " + input.x,
+    "Telegram: " + input.telegram,
+    "Discord: " + input.discord,
+    "Nonce: " + input.nonce,
+    "Issued At: " + input.issuedAt
+  ].join("\n");
+}
+function nonceStore(env, key) {
+  if (!env.AUTH_NONCES) throw new Error("Wallet authorization storage is not configured");
+  return env.AUTH_NONCES.get(env.AUTH_NONCES.idFromName(key));
 }
 async function pinataUploadFile(env, file, bytes) {
   const body = new FormData();
@@ -79,6 +107,36 @@ async function pinataUploadJson(env, metadata) {
   if (!r.ok || !data.IpfsHash) throw new Error("IPFS metadata upload failed: " + (data.error?.details || data.message || r.status));
   return data.IpfsHash;
 }
+
+export class TokenAuthNonceStore {
+  constructor(ctx) { this.ctx = ctx; }
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    const input = await request.json().catch(() => ({}));
+    if (url.pathname === "/issue") {
+      const challenge = await this.ctx.storage.transaction(async txn => {
+        const current = await txn.get("challenge");
+        if (current && current.expiresAt > Date.now()) return current;
+        const next = { nonce: crypto.randomUUID(), expiresAt: Date.now() + AUTH_TTL_SECONDS * 1000 };
+        await txn.put("challenge", next);
+        return next;
+      });
+      return Response.json({ ok: true, ...challenge });
+    }
+    if (url.pathname === "/consume") {
+      const consumed = await this.ctx.storage.transaction(async txn => {
+        const current = await txn.get("challenge");
+        if (!current || current.expiresAt <= Date.now() || current.nonce !== input.nonce) return false;
+        await txn.delete("challenge");
+        return true;
+      });
+      return Response.json({ ok: consumed }, { status: consumed ? 200 : 409 });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -92,7 +150,7 @@ export default {
       headers.set("vary", "Origin");
       return new Response(null, { status: 204, headers });
     }
-    if (origin && !ALLOWED_ORIGINS.has(origin)) return response({ error: "Origin not allowed" }, 403);
+    if (origin && !ALLOWED_ORIGINS.has(origin)) return response({ error: "Origin not allowed" }, 403, origin);
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") return response({ ok: true, service: "DexLaunchpad metadata API" }, 200, origin);
     if (request.method !== "POST") return response({ error: "Method not allowed" }, 405, origin);
@@ -114,6 +172,21 @@ export default {
         const cid = await pinataUploadFile(env, file, bytes);
         return response({ ok: true, cid, ipfsUri: "ipfs://" + cid, gatewayUrl: "https://gateway.pinata.cloud/ipfs/" + cid }, 200, origin);
       }
+      if (url.pathname === "/api/nonce") {
+        if (!request.headers.get("content-type")?.includes("application/json")) throw new Error("Content-Type must be application/json");
+        const input = await request.json();
+        const address = cleanText(input.address, 42, "address");
+        const creator = cleanText(input.creator, 42, "creator");
+        const txHash = cleanText(input.txHash, 66, "txHash");
+        if (address.toLowerCase() !== creator.toLowerCase()) throw new Error("Connected wallet must be the on-chain token creator");
+        await verifyDeployment(env, address, creator, txHash);
+        const key = "56:" + txHash.toLowerCase() + ":" + creator.toLowerCase();
+        const stub = nonceStore(env, key);
+        const r = await stub.fetch("https://nonce-store/issue", { method: "POST", body: "{}" });
+        const challenge = await r.json();
+        if (!r.ok || !challenge.ok) throw new Error("Unable to issue wallet authorization challenge");
+        return response({ ok: true, nonce: challenge.nonce, expiresAt: challenge.expiresAt }, 200, origin);
+      }
       if (url.pathname === "/api/metadata") {
         if (!request.headers.get("content-type")?.includes("application/json")) throw new Error("Content-Type must be application/json");
         const input = await request.json();
@@ -121,10 +194,10 @@ export default {
         const symbol = cleanText(input.symbol, 16, "symbol");
         const description = cleanText(input.description || "", 500, "description");
         const address = cleanText(input.address, 42, "address");
-        if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new Error("Invalid token contract address");
-        if (Number(input.chainId) !== 56) throw new Error("Only BNB Smart Chain mainnet (56) is supported");
         const creator = cleanText(input.creator, 42, "creator");
         const txHash = cleanText(input.txHash, 66, "txHash");
+        if (Number(input.chainId) !== 56) throw new Error("Only BNB Smart Chain mainnet (56) is supported");
+        if (address.toLowerCase() !== creator.toLowerCase()) throw new Error("Creator wallet must match the connected deployment wallet");
         await verifyDeployment(env, address, creator, txHash);
         const logoCid = cleanText(input.logoCid, 100, "logoCid");
         if (!/^bafy[a-zA-Z0-9]+$/.test(logoCid) && !/^Qm[a-zA-Z0-9]{44}$/.test(logoCid)) throw new Error("Invalid IPFS logo CID");
@@ -132,12 +205,27 @@ export default {
         const x = httpsUrl(input.x, "x");
         const telegram = httpsUrl(input.telegram, "telegram");
         const discord = httpsUrl(input.discord, "discord");
+        const nonce = cleanText(input.nonce, 64, "nonce");
+        const issuedAt = Number(input.issuedAt);
+        if (!Number.isSafeInteger(issuedAt) || Math.abs(Date.now() - issuedAt) > AUTH_TTL_SECONDS * 1000) throw new Error("Wallet authorization has expired; please sign again");
+        const authInput = { address, creator, txHash, logoCid, name, symbol, description, website, x, telegram, discord, nonce, issuedAt };
+        const message = metadataAuthorizationMessage(authInput);
+        if (typeof input.signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(input.signature)) throw new Error("A valid wallet signature is required");
+        let recovered;
+        try { recovered = verifyMessage(message, input.signature); } catch { throw new Error("Wallet signature is invalid"); }
+        if (recovered.toLowerCase() !== creator.toLowerCase()) throw new Error("Wallet signature does not match the token creator");
+        const key = "56:" + txHash.toLowerCase() + ":" + creator.toLowerCase();
+        const stub = nonceStore(env, key);
+        const consumedResponse = await stub.fetch("https://nonce-store/consume", {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nonce })
+        });
+        const consumed = await consumedResponse.json().catch(() => ({}));
+        if (!consumedResponse.ok || !consumed.ok) throw new Error("Authorization nonce is invalid, expired, or already used; request a new signature");
         const metadata = {
           name, symbol, description, image: "ipfs://" + logoCid,
           logoURI: "ipfs://" + logoCid,
           chainId: 56, address, creator, deploymentTx: txHash,
-          website,
-          socials: { x, telegram, discord },
+          website, socials: { x, telegram, discord },
           external_url: website || undefined
         };
         const cid = await pinataUploadJson(env, metadata);
