@@ -51,8 +51,11 @@ jobs:
           test -f frontend/create-token.html
           test -f frontend/deploy-factory.html
           test -f frontend/deploy-factory.js
+          test -f frontend/factory-recovery.html
+          test -f frontend/factory-recovery.js
           node --input-type=module --check < frontend/create-token.js
           node --input-type=module --check < frontend/deploy-factory.js
+          node --check frontend/factory-recovery.js
           touch frontend/.nojekyll
 
       - name: Upload Pages artifact

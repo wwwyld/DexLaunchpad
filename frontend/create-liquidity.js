@@ -1,6 +1,5 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm";
 
-const BNB_CNY_REFERENCE = 3005.88;
 const ROUTER_ADDRESS = "0x10ED43C718714eb63d5aA57B78B54704E256024E";
 const FACTORY_ADDRESS = "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73";
 const WBNB_ADDRESS = "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c";
@@ -105,9 +104,18 @@ async function addLiquidity(event) {
     const wbnbAddress = validAddress(WBNB_ADDRESS, "WBNB");
     const tokenAmountText = $("token-amount").value.trim();
     const bnbAmountText = $("quote-amount").value.trim();
-    if (!/^\d+(\.\d{1,18})?$/.test(tokenAmountText) || Number(tokenAmountText) <= 0) throw new Error("代币数量必须大于 0，最多 18 位小数");
-    if (!/^\d+(\.\d{1,18})?$/.test(bnbAmountText) || Number(bnbAmountText) <= 0) throw new Error("BNB 数量必须大于 0，最多 18 位小数");
+    const assertInputsUnchanged = () => {
+      const currentToken = validAddress($("token-address").value.trim(), "代币合约");
+      if (currentToken !== tokenAddress ||
+          $("token-amount").value.trim() !== tokenAmountText ||
+          $("quote-amount").value.trim() !== bnbAmountText) {
+        throw new Error("等待授权或确认期间，代币地址/投入数量发生变化；已取消加池，请重新检查报价");
+      }
+    };
+    if (!/^\d+(\.\d{1,36})?$/.test(tokenAmountText)) throw new Error("代币数量格式无效，最多支持 36 位小数（仍受代币精度限制）");
+    if (!/^\d+(\.\d{1,18})?$/.test(bnbAmountText)) throw new Error("BNB 数量格式无效，最多 18 位小数");
     const bnbAmount = ethers.parseEther(bnbAmountText);
+    if (bnbAmount <= 0n) throw new Error("BNB 数量必须大于 0");
     if (tokenAddress.toLowerCase() === wbnbAddress.toLowerCase()) throw new Error("代币地址不能填写 WBNB 地址");
     const deadline = Math.floor(Date.now() / 1000) + 10 * 60;
 
@@ -135,6 +143,7 @@ async function addLiquidity(event) {
     const fraction = tokenAmountText.split(".")[1] || "";
     if (fraction.length > tokenDecimals) throw new Error("代币数量的小数位不能超过该代币精度：" + tokenDecimals);
     const tokenAmount = ethers.parseUnits(tokenAmountText, tokenDecimals);
+    if (tokenAmount <= 0n) throw new Error("代币数量必须大于 0");
     if (ethers.getAddress(routerFactory) !== factoryAddress || ethers.getAddress(routerWbnb) !== wbnbAddress) {
       throw new Error("PancakeSwap Router 的 Factory/WBNB 校验失败");
     }
@@ -175,8 +184,14 @@ async function addLiquidity(event) {
       }
     }
 
-    const minToken = expectedToken * BigInt(10000 - SLIPPAGE_BPS) / 10000n;
-    const minBnb = expectedBnb * BigInt(10000 - SLIPPAGE_BPS) / 10000n;
+    if (expectedToken <= 0n || expectedBnb <= 0n) {
+      throw new Error("按当前池子比例计算出的有效投入金额为零；请提高投入数量后再试。");
+    }
+    let minToken = expectedToken * BigInt(10000 - SLIPPAGE_BPS) / 10000n;
+    let minBnb = expectedBnb * BigInt(10000 - SLIPPAGE_BPS) / 10000n;
+    if (minToken <= 0n || minBnb <= 0n) {
+      throw new Error("投入金额过小，无法形成有效的滑点保护；请提高投入数量后再试。");
+    }
     const allowance = await token.allowance(account, routerAddress);
     const feeData = await provider.getFeeData();
     const gasPrice = feeData.maxFeePerGas ?? feeData.gasPrice;
@@ -204,19 +219,98 @@ async function addLiquidity(event) {
       if (!approveReceipt || approveReceipt.status !== 1) throw new Error("代币授权交易失败");
     }
 
+    // Approval may take time. Do not silently reuse a quote after the user edits
+    // the token or amounts that were approved and priced earlier.
+    assertInputsUnchanged();
+    const [activeNetwork, activeAccount, confirmedAllowance, refreshedPairAddress] = await Promise.all([
+      provider.getNetwork(),
+      signer.getAddress(),
+      token.allowance(account, routerAddress),
+      factory.getPair(tokenAddress, wbnbAddress)
+    ]);
+    if (activeNetwork.chainId !== 56n) {
+      throw new Error("授权期间钱包网络发生变化，请切回 BNB Smart Chain 主网后重新操作");
+    }
+    if (ethers.getAddress(activeAccount) !== account) {
+      throw new Error("授权期间钱包账户发生变化，已取消加池；请重新连接并读取余额");
+    }
+    if (confirmedAllowance < tokenAmount) {
+      throw new Error("授权交易已确认，但链上授权额度仍不足；请检查代币授权后重试");
+    }
+
+    // A pair appearing/disappearing during approval invalidates the pre-approval
+    // quote. Ask the user to reload the pool state instead of guessing its price.
+    if (refreshedPairAddress !== pairAddress) {
+      throw new Error("授权期间交易对状态发生变化（可能刚刚有人创建了池子），已取消加池；请重新读取池子价格后再试");
+    }
+
+    // Re-read the pair after approval. If another transaction moved the pool
+    // while the user was approving, reject a materially stale quote.
+    if (refreshedPairAddress !== ethers.ZeroAddress) {
+      const refreshedPair = new ethers.Contract(refreshedPairAddress, PAIR_ABI, provider);
+      const [freshReserves, freshToken0, freshToken1] = await Promise.all([
+        refreshedPair.getReserves(), refreshedPair.token0(), refreshedPair.token1()
+      ]);
+      const freshA = ethers.getAddress(freshToken0);
+      const freshB = ethers.getAddress(freshToken1);
+      if (!([freshA, freshB].includes(tokenAddress) && [freshA, freshB].includes(wbnbAddress))) {
+        throw new Error("授权期间交易对资产发生变化，已取消加池");
+      }
+      const freshTokenIs0 = freshA === tokenAddress;
+      const freshReserveToken = freshTokenIs0 ? freshReserves[0] : freshReserves[1];
+      const freshReserveWbnb = freshTokenIs0 ? freshReserves[1] : freshReserves[0];
+      if ((freshReserveToken === 0n) !== (freshReserveWbnb === 0n)) {
+        throw new Error("授权期间池子储备变为异常状态，已取消加池");
+      }
+      if (freshReserveToken > 0n && freshReserveWbnb > 0n) {
+        const freshBnbOptimal = tokenAmount * freshReserveWbnb / freshReserveToken;
+        const freshExpectedToken = freshBnbOptimal <= bnbAmount
+          ? tokenAmount
+          : bnbAmount * freshReserveToken / freshReserveWbnb;
+        const freshExpectedBnb = freshBnbOptimal <= bnbAmount
+          ? freshBnbOptimal
+          : bnbAmount;
+        const freshTokenDeviation = (tokenAmount - freshExpectedToken) * 10000n / tokenAmount;
+        const freshBnbDeviation = (bnbAmount - freshExpectedBnb) * 10000n / bnbAmount;
+        if (freshTokenDeviation > 100n || freshBnbDeviation > 100n) {
+          throw new Error("授权期间池子价格变化超过 1%，已取消加池；请重新读取价格并确认投入比例");
+        }
+        expectedToken = freshExpectedToken;
+        expectedBnb = freshExpectedBnb;
+        minToken = expectedToken * BigInt(10000 - SLIPPAGE_BPS) / 10000n;
+        minBnb = expectedBnb * BigInt(10000 - SLIPPAGE_BPS) / 10000n;
+      }
+    }
+
+    assertInputsUnchanged();
     const addGas = await router.addLiquidityETH.estimateGas(
       tokenAddress, tokenAmount, minToken, minBnb, account, deadline,
       { value: bnbAmount }
     );
     const latestBalance = await provider.getBalance(account);
-    const addCost = addGas * gasPrice;
-    if (latestBalance < bnbAmount + addCost * 120n / 100n) {
+    const latestFeeData = await provider.getFeeData();
+    const latestGasPrice = latestFeeData.maxFeePerGas ?? latestFeeData.gasPrice;
+    if (latestGasPrice === null) throw new Error("无法读取最新 BNB 主网 Gas 价格");
+    const addCost = addGas * latestGasPrice;
+    if (latestBalance < bnbAmount + addCost * 120n / 100n + GAS_RESERVE) {
       throw new Error("授权已完成，但剩余 BNB 不足以安全提交加池交易。请勿重复授权；当前授权额度已生效。");
     }
 
+    assertInputsUnchanged();
+    const [sendNetwork, sendAccount] = await Promise.all([provider.getNetwork(), signer.getAddress()]);
+    if (sendNetwork.chainId !== 56n || ethers.getAddress(sendAccount) !== account) {
+      throw new Error("提交前钱包网络或账户发生变化，已取消加池；请重新连接并检查");
+    }
     status("授权完成。即将向 PancakeSwap V2 添加 " + tokenAmountText + " 枚代币 + " + bnbAmountText + " BNB，请在 OKX 确认第二笔交易。", "pending");
     const pairBefore = pairAddress === ethers.ZeroAddress ? null : new ethers.Contract(pairAddress, PAIR_ABI, provider);
     const lpBefore = pairBefore ? await pairBefore.balanceOf(account) : 0n;
+    // The LP balance read above is asynchronous too; make the final guard
+    // immediately before opening the wallet's transaction confirmation.
+    assertInputsUnchanged();
+    const [finalNetwork, finalAccount] = await Promise.all([provider.getNetwork(), signer.getAddress()]);
+    if (finalNetwork.chainId !== 56n || ethers.getAddress(finalAccount) !== account) {
+      throw new Error("最终提交前钱包网络或账户发生变化，已取消加池；请重新连接并检查");
+    }
     const tx = await router.addLiquidityETH(
       tokenAddress, tokenAmount, minToken, minBnb, account, deadline, { value: bnbAmount }
     );
@@ -318,5 +412,5 @@ if (window.ethereum) {
   window.ethereum.on?.("chainChanged", () => window.location.reload());
 }
 const networkGate = $("network-gate");
-if (networkGate) networkGate.textContent = "BNB Smart Chain 主网 · PancakeSwap V2 · BNB 参考价格约 ¥" + BNB_CNY_REFERENCE + "。实际金额以提交时市场价格为准。";
+if (networkGate) networkGate.textContent = "BNB Smart Chain 主网 · PancakeSwap V2 · 实际价格以链上池子和交易执行结果为准。";
 $("create-pool-button").textContent = "连接钱包后自动加池";

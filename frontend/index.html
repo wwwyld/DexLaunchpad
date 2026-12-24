@@ -19,7 +19,7 @@
     <a class="sidebar-link is-active" href="./index.html" aria-label="首页"><span>⌂</span><small>首页</small></a>
     <a class="sidebar-link" href="./create-token.html" aria-label="创建代币"><span>◈</span><small>发币</small></a>
     <a class="sidebar-link" href="./create-liquidity.html" aria-label="创建流动性池"><span>⌁</span><small>建池</small></a>
-    <a class="sidebar-link" href="./manage-liquidity.html" aria-label="LP 管理"><span>◉</span><small>LP 管理</small></a>
+    <a class="sidebar-link" href="./manage-v2-liquidity.html" aria-label="管理 V2 LP"><span>◉</span><small>V2 LP</small></a>
     <span class="sidebar-spacer"></span>
     <a class="sidebar-link" href="#guide" aria-label="帮助中心"><span>?</span><small>帮助</small></a>
     <a class="sidebar-link sidebar-theme" href="#tools" id="sidebar-theme-toggle" aria-label="切换主题"><span id="sidebar-theme-icon">☼</span><small>主题</small></a>
@@ -44,7 +44,7 @@
         <a href="#growth">项目运营</a>
         <a href="#guide">帮助中心</a>
       </nav>
-      <div class="nav-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到浅色主题"><span id="theme-icon">☼</span><span id="theme-label">深色</span></button><a class="nav-cta" href="./create-token.html">连接钱包 <span aria-hidden="true">↗</span></a></div>
+      <div class="nav-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到浅色主题"><span id="theme-icon">☼</span><span id="theme-label">深色</span></button><a class="nav-cta" href="./create-token.html">查看发币状态 <span aria-hidden="true">↗</span></a></div>
     </div>
     <nav class="mobile-nav container" aria-label="移动端主导航">
       <a href="#launch">项目启动</a>
@@ -62,7 +62,7 @@
           <h1>让每一个<br><span>好想法</span>，都能快速启动。</h1>
           <p class="hero-lead">从创建代币到流动性管理，把项目启动需要的工具放在一个简单、透明的工作台里。</p>
           <div class="hero-actions">
-            <a class="button button-primary" href="./create-token.html">开始创建代币 <span aria-hidden="true">↗</span></a>
+            <a class="button button-primary" href="./create-token.html">查看发币状态 <span aria-hidden="true">↗</span></a>
             <a class="button button-quiet" href="#tools">浏览全部工具 <span aria-hidden="true">↓</span></a>
           </div>
           <div class="hero-trust">
@@ -76,7 +76,7 @@
         <div class="hero-console" aria-label="平台功能预览">
           <div class="console-top">
             <div class="console-brand"><span class="console-mark">D</span><span>Launch Console</span></div>
-            <span class="live-pill"><i></i> ON-CHAIN TOOLS</span>
+            <span class="live-pill"><i></i> BNB CHAIN TOOLS</span>
           </div>
           <div class="console-heading">
             <span class="console-kicker">YOUR PROJECT STARTS HERE</span>
@@ -85,12 +85,12 @@
           </div>
           <a class="console-action" href="./create-token.html">
             <span class="action-icon token-icon">◈</span>
-            <span class="action-copy"><b>创建代币</b><small>部署固定总量代币</small></span>
+            <span class="action-copy"><b data-launch-title>发币服务暂未开放</b><small data-launch-description>Factory 主网地址尚未配置，当前不能创建代币。</small></span>
             <span class="action-arrow">↗</span>
           </a>
           <a class="console-action is-muted" href="./create-liquidity.html">
             <span class="action-icon pool-icon">⌁</span>
-            <span class="action-copy"><b>创建流动性池</b><small>V4 安全预览 · 交易暂未开放</small></span>
+            <span class="action-copy"><b>创建流动性池</b><small>PancakeSwap V2 · BNB 配对</small></span>
             <span class="soon-tag">PREVIEW</span>
           </a>
           <div class="console-divider"></div>
@@ -122,20 +122,20 @@
         <div class="stage-heading" id="launch">
           <div class="stage-number">01</div>
           <div><h3>项目启动</h3><p>从一个代币开始，搭建项目基础。</p></div>
-          <span class="stage-status available"><i></i> 当前开放</span>
+          <span class="stage-status planned" data-launch-stage>发币服务暂未开放</span>
         </div>
         <div class="tool-grid launch-grid">
           <a class="tool-card featured-card" href="./create-token.html">
-            <div class="card-topline"><span class="card-icon green-icon">◈</span><span class="card-state available">立即使用 <span>↗</span></span></div>
+            <div class="card-topline"><span class="card-icon green-icon">◈</span><span class="card-state soon" data-launch-badge>暂未开放</span></div>
             <h4>一键创建代币</h4>
             <p>填写名称、符号和发行总量，通过钱包签名部署你的固定供应量代币。</p>
             <div class="card-bottom"><span> TOKEN FACTORY</span><span class="card-link">开始创建 <b>↗</b></span></div>
           </a>
           <a class="tool-card upcoming-card" href="./create-liquidity.html">
             <div class="card-topline"><span class="card-icon violet-icon">⌁</span><span class="card-state soon">安全预览</span></div>
-            <h4>创建 V4 流动性池</h4>
-            <p>查看交易对、初始价格与 LP 费用配置。正式 Hook 启用前，交易按钮保持关闭。</p>
-            <div class="card-bottom"><span>UNISWAP V4</span><span>PREVIEW ONLY ↗</span></div>
+            <h4>创建 V2 流动性池</h4>
+            <p>通过 PancakeSwap V2 添加代币/WBNB 流动性，LP 代币直接进入你的钱包。</p>
+            <div class="card-bottom"><span>PANCAKESWAP V2</span><span>PREVIEW ONLY ↗</span></div>
           </a>
           <div class="tool-card upcoming-card">
             <div class="card-topline"><span class="card-icon blue-icon">▤</span><span class="card-state soon">即将开放</span></div>
@@ -148,14 +148,14 @@
         <div class="stage-heading" id="liquidity">
           <div class="stage-number">02</div>
           <div><h3>流动性管理</h3><p>让项目方清楚掌握自己的 LP 头寸。</p></div>
-          <span class="stage-status planned">规划中</span>
+          <span class="stage-status available"><i></i> V2 LP 管理可用</span>
         </div>
         <div class="tool-grid two-grid">
-          <a class="tool-card upcoming-card" href="./manage-liquidity.html">
-            <div class="card-topline"><span class="card-icon cyan-icon">◉</span><span class="card-state soon">安全预览</span></div>
-            <h4>LP 头寸管理</h4>
-            <p>查看 LP NFT、领取手续费，并按需撤出流动性。未启用正式 Hook 前，管理交易保持关闭。</p>
-            <div class="card-bottom"><span>POSITION MANAGER</span><span>PREVIEW ONLY ↗</span></div>
+          <a class="tool-card upcoming-card" href="./manage-v2-liquidity.html">
+            <div class="card-topline"><span class="card-icon cyan-icon">◉</span><span class="card-state available">V2 可用</span></div>
+            <h4>管理 V2 LP</h4>
+            <p>查询钱包持有的 LP ERC-20 余额、池子份额和预计可赎回资产，授权 Router 后撤出流动性。</p>
+            <div class="card-bottom"><span>PANCAKESWAP V2</span><span>管理 LP ↗</span></div>
           </a>
           <div class="tool-card upcoming-card">
             <div class="card-topline"><span class="card-icon orange-icon">▣</span><span class="card-state soon">规划中</span></div>
@@ -227,5 +227,6 @@
     <div class="container footer-bottom"><span>© 2026 DexLaunchpad. Built for BNB Chain.</span><span>请在签名前核对网络、地址与交易费用。</span></div>
   </footer>
   <script src="./theme.js"></script>
+  <script src="./home.js"></script>
 </body>
 </html>
