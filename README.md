@@ -1,68 +1,69 @@
 # DexLaunchpad
 
-BNB Smart Chain token launchpad with fixed-supply BEP-20 creation and PancakeSwap liquidity tools.
+BNB Smart Chain token launchpad with fixed-supply BEP-20 creation and PancakeSwap V2 liquidity tools.
 
-## Payment model
+## Selected payment model
 
-- Network: BNB Smart Chain mainnet (chain ID 56).
-- Launch fee: exactly **2 USDT** per token creation.
-- Payment token: Binance-Peg BSC USDT, address `0x55d398326f99059ff775485246999027b3197955`, 18 decimals.
+The launchpad uses a newly deployed **USDT-fee Factory**.
+
+- Network: BNB Smart Chain mainnet, chain ID 56.
+- Service fee: exactly **2 USDT** (BEP-20, 18 decimals).
+- Payment token: Binance-Peg BSC-USD at `0x55d398326f99059fF775485246999027B3197955`.
 - Gas: paid separately in native BNB.
-- First use requires an ERC-20 allowance transaction. The subsequent `createToken` call transfers the exact fee to Treasury and deploys the token in the same transaction. If deployment fails, the USDT transfer reverts too.
-- The fee is fixed in the factory at 2 USDT. The factory rejects fee-on-transfer payment tokens and checks that Treasury receives the exact amount.
-- Factory V1 also checks the Treasury address confirmed by the caller, preventing a Treasury change between the UI check and execution.
+- First use requires an ERC-20 approval transaction; the subsequent USDT fee transfer and token deployment occur atomically in one transaction.
+- The Factory pins the payment token and fixed fee. It checks the actual amount received by Treasury, rejecting fee-on-transfer behavior.
+- The Factory snapshots and checks the expected Treasury in `createToken`, protecting users against a Treasury change between display and execution.
+- Factory ownership and Treasury are separate. Production ownership should be a properly configured multisig.
 
-The frontend configuration intentionally keeps `factoryAddress` at the zero address until the new mainnet Factory is deployed and independently verified. This prevents accidental payments to an unknown contract.
-
-## Contracts and deployment
+## Contracts
 
 - `src/token/LaunchToken.sol`: fixed supply, configurable decimals (0–18), minted once to the creator. No mint authority, transfer tax, blacklist or pause switch.
-- `src/factory/TokenFactoryUSDT.sol`: USDT-fee Factory V1. Immutable payment-token address, exact 2 USDT fee, SafeERC20 transfer, reentrancy guard, exact-received check, Owner/Treasury separation and two-step ownership.
-- `script/DeployTokenFactoryUSDT.s.sol`: BNB-mainnet-only deployment script. Requires an Owner contract compatible with Safe's `getThreshold()` and `getOwners()`, with a threshold of at least 2.
-- `frontend/config.js`: BSC mainnet and payment-token settings. Factory address remains fail-closed until deployment.
-- `frontend/create-token.js`: wallet/network validation, USDT balance/allowance checks, exact fee confirmation, Treasury revalidation and on-chain token verification.
+- `src/factory/TokenFactoryUSDT.sol`: USDT fee Factory. `FACTORY_VERSION() = 1`, `MAX_CREATION_FEE() = 2e18`, immutable payment token and 2 USDT fee, owner-controlled Treasury.
+- `script/DeployTokenFactoryUSDT.s.sol`: BNB mainnet deployment script. Requires `OWNER`, `TREASURY`, and `DEPLOYER_PRIVATE_KEY`.
+- `frontend/config.js`: chain configuration and fail-closed Factory address.
+- `frontend/create-token.js`: wallet connection, USDT balance/allowance checks, fee/Treasury verification and post-deployment token verification.
 
-## Mainnet deployment gate
+The repository also contains the legacy native-BNB Factory and experimental Factory implementations. They are not the selected frontend payment path. Do not configure an old Factory address in the live frontend.
 
-Do not deploy until all of the following are ready:
+## Deployment checklist
 
-1. A Safe-compatible multisig Owner with threshold >= 2.
-2. A Treasury address distinct from the Owner.
-3. A dedicated deployer wallet funded with enough BNB for deployment gas.
-4. The official BSC USDT address and 18-decimal check pass in the deployment script.
-5. The exact deployment command and environment variables are reviewed by the operator.
+1. Confirm the BSC USDT token address and its 18 decimals on BNB Chain mainnet.
+2. Set `OWNER` to a Safe-compatible multisig contract. The deployment script requires a threshold of at least 2 and verifies the Safe owner/threshold interface.
+3. Set `TREASURY` to a separate receiving address. Do not use the deployer key as the Factory owner.
+4. Use a dedicated deployment key with only enough BNB for deployment gas. Never commit private keys or .env files.
+5. Install dependencies and run the complete build/test suite.
+6. Simulate the deployment, inspect constructor arguments, then deploy to chain ID 56.
+7. Verify the deployed source on BscScan and independently read `FACTORY_VERSION`, `MAX_CREATION_FEE`, `paymentToken`, `creationFee`, `treasury`, and `owner`.
+8. Update `frontend/config.js` with the verified Factory address only after the checks pass.
+9. Test with a small wallet: approve exactly 2 USDT, create a test token, verify the event, token supply, creator balance and Treasury's 2 USDT receipt.
 
-Example environment (never commit the real private key):
-
-```bash
-OWNER=0x... 
-TREASURY=0x...
-USDT_TOKEN=0x55d398326f99059ff775485246999027b3197955
-CREATION_FEE_WEI=2000000000000000000
-DEPLOYER_PRIVATE_KEY=0x...
-```
-
-The script reads `OWNER`, `TREASURY`, and `DEPLOYER_PRIVATE_KEY`; the payment token is a source constant and the fee defaults to 2 ether (2 USDT). The `USDT_TOKEN` line above is informational only.
-
-Install dependencies and run tests:
+Example (use a local, untracked .env file; never paste secrets into GitHub):
 
 ```bash
 forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
 forge install foundry-rs/forge-std@v1.9.6 --no-commit
 forge build
 forge test -vvv
+source .env
+forge script script/DeployTokenFactoryUSDT.s.sol:DeployTokenFactoryUSDT --rpc-url "$BSC_MAINNET_RPC_URL" --broadcast
 ```
 
-After deployment, verify on BscScan: chain ID 56, bytecode, verified source, `FACTORY_VERSION() == 1`, `MAX_CREATION_FEE() == 2e18`, `creationFee() == 2e18`, `paymentToken()`, `treasury()`, and `owner()`. Only then place the returned Factory address in `frontend/config.js`.
+Required environment variables:
+- `OWNER`: Safe-compatible multisig contract address (threshold >= 2).
+- `TREASURY`: separate USDT receiving address.
+- `DEPLOYER_PRIVATE_KEY`: deployment-only private key, stored locally and never committed.
+- `BSC_MAINNET_RPC_URL`: trusted BNB Chain mainnet RPC endpoint.
 
-## Token and liquidity behavior
+## Security and release gates
 
-New tokens have a fixed supply and no privileged mint, transfer tax, blacklist or pause functions. Deployment does not create a trading pool. Users must separately create a PancakeSwap pool and add initial liquidity.
+- Never enable the frontend with a zero, testnet, or unverified Factory address.
+- The frontend verifies chain ID, bytecode, version, fixed fee, payment-token address, Treasury and Owner before enabling the create button.
+- The Factory rechecks fee and expected Treasury on-chain in the creation transaction.
+- The deployment script is mainnet-only and checks the owner multisig interface.
+- CI success is not a substitute for independent contract review, verified source, a multisig ownership check and a real-wallet end-to-end test.
+- No mainnet deployment or real-funds operation is performed by CI.
+- Pull request changes remain isolated until reviewed and explicitly merged.
 
-## Release status
+## Liquidity
 
-- PR #9 remains Open + Draft and is not merged.
-- This USDT implementation is on a separate draft branch.
-- No Factory address is enabled in the frontend config.
-- No mainnet deployment, PR merge or real-funds operation has been triggered.
-- CI success is not a substitute for mainnet contract verification and a real-wallet end-to-end test.
+PancakeSwap V2 LP tokens are ERC-20 tokens, not Uniswap V4 position NFTs. The V2 management page reads the pair, reserves, LP balance and estimates withdrawal amounts. Fee-on-transfer, rebasing, blacklist-restricted or otherwise non-standard tokens are not guaranteed to work with standard V2 liquidity removal.
