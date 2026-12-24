@@ -149,19 +149,30 @@ async function withdraw() {
       const approveTx=await pair.approve(ROUTER_ADDRESS,lpAmount);
       const approveReceipt=await approveTx.wait();
       if(!approveReceipt||approveReceipt.status!==1) throw new Error("LP 授权交易失败");
-      // Do not let an editable token field switch the target while approval is pending.
-      if(validAddress($("token-address").value.trim(),"代币合约")!==selectedTokenAddress) {
-        throw new Error("授权期间代币地址发生变化，请重新读取 LP 后再撤出");
-      }
-      // Approval may take time; refresh reserves and LP balance before calculating the actual withdrawal.
-      fresh=await readPosition();
-      if(fresh.lpBalance<lpAmount) throw new Error("授权期间 LP 余额发生变化，请重新读取后再撤出");
-      allowance=await pair.allowance(account,ROUTER_ADDRESS);
-      if(allowance<lpAmount) throw new Error("授权额度未达到本次撤出数量，请重新读取并授权");
-      minToken=lpAmount*fresh.reserveToken/fresh.totalSupply*BigInt(10000-SLIPPAGE_BPS)/10000n;
-      minBnb=lpAmount*fresh.reserveWbnb/fresh.totalSupply*BigInt(10000-SLIPPAGE_BPS)/10000n;
-      if(minToken<=0n||minBnb<=0n) throw new Error("刷新后预计收回金额过小，无法建立有效滑点保护");
     }
+
+    // Always revalidate immediately before withdrawal, including when an old
+    // allowance already exists and no approval dialog was needed.
+    if(validAddress($("token-address").value.trim(),"代币合约")!==selectedTokenAddress) {
+      throw new Error("撤出期间代币地址发生变化，请重新读取 LP 后再撤出");
+    }
+    const [activeNetwork,activeAccount]=await Promise.all([
+      provider.getNetwork(),signer.getAddress()
+    ]);
+    if(activeNetwork.chainId!==56n) throw new Error("撤出期间钱包网络发生变化，请切回 BNB Smart Chain 主网");
+    if(ethers.getAddress(activeAccount)!==account) throw new Error("撤出期间钱包账户发生变化，请重新连接钱包并读取 LP");
+    const originalPairAddress=fresh.pairAddress;
+    fresh=await readPosition();
+    if(fresh.tokenAddress!==selectedTokenAddress||fresh.pairAddress!==originalPairAddress) {
+      throw new Error("撤出期间交易对目标发生变化，请重新读取 LP 后再试");
+    }
+    if(fresh.lpBalance<lpAmount) throw new Error("撤出期间 LP 余额发生变化，请重新读取后再撤出");
+    allowance=await pair.allowance(account,ROUTER_ADDRESS);
+    if(allowance<lpAmount) throw new Error("LP 授权额度不足，请重新读取并授权");
+    minToken=lpAmount*fresh.reserveToken/fresh.totalSupply*BigInt(10000-SLIPPAGE_BPS)/10000n;
+    minBnb=lpAmount*fresh.reserveWbnb/fresh.totalSupply*BigInt(10000-SLIPPAGE_BPS)/10000n;
+    if(minToken<=0n||minBnb<=0n) throw new Error("刷新后预计收回金额过小，无法建立有效滑点保护");
+
     const deadline=Math.floor(Date.now()/1000)+10*60;
     const gas=await router.removeLiquidityETH.estimateGas(
       fresh.tokenAddress,lpAmount,minToken,minBnb,account,deadline
