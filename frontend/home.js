@@ -1,7 +1,7 @@
 (() => {
   const config = window.DEX_LAUNCHPAD_CONFIG || {};
   const address = typeof config.factoryAddress === "string" ? config.factoryAddress.trim() : "";
-  const isConfigured = config.chainId === 56 && config.factoryVersion === 1 &&
+  const isConfigured = config.chainId === 56 && config.factoryVersion === 2 &&
     /^0x[0-9a-fA-F]{40}$/.test(address) && !/^0x0{40}$/i.test(address);
   const copy = isConfigured
     ? {
@@ -12,7 +12,7 @@
       }
     : {
         title: "发币服务暂未开放",
-        description: "新版 双币支付 Factory 主网地址尚未部署并配置，当前不能创建代币。",
+        description: "新版双币支付 Factory 主网地址尚未部署并配置，当前不能创建代币。",
         badge: "暂未开放",
         stage: "发币服务暂未开放"
       };
