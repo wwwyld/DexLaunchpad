@@ -17,7 +17,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant FACTORY_VERSION = 1;
-    uint256 public constant MAX_CREATION_FEE = 1_000 ether;
+    uint256 public constant MAX_CREATION_FEE = 5 ether;
 
     IERC20 public immutable paymentToken;
     uint8 public immutable paymentTokenDecimals;
