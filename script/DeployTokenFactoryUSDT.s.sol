@@ -21,7 +21,7 @@ contract DeployTokenFactoryUSDT is Script {
         require(treasury != address(0), "TREASURY_ZERO_ADDRESS");
         require(owner != treasury, "OWNER_TREASURY_MUST_DIFFER");
         require(IERC20Metadata(BSC_USDT).decimals() == 18, "UNEXPECTED_USDT_DECIMALS");
-        require(IERC20Metadata(BSC_USDT).symbolHash() == bytes32(0), "UNREACHABLE");
+        require(keccak256(bytes(IERC20Metadata(BSC_USDT).symbol())) == keccak256(bytes("USDT")), "UNEXPECTED_USDT_SYMBOL");
 
         vm.startBroadcast(deployerKey);
         factory = new TokenFactoryUSDT(owner, treasury, BSC_USDT, creationFee);
