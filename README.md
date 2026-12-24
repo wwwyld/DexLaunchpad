@@ -20,7 +20,7 @@ The launchpad uses a newly deployed **dual-payment Factory** with USDT and nativ
 ## Contracts
 
 - `src/token/LaunchToken.sol`: fixed supply, configurable decimals (0–18), minted once to the creator. No mint authority, transfer tax, blacklist or pause switch.
-- `src/factory/TokenFactoryUSDT.sol`: dual-payment Factory. `FACTORY_VERSION() = 1`, `MAX_CREATION_FEE() = 2e18`, immutable USDT payment token, fixed 2 USDT and 0.00431 BNB payment paths, owner-controlled Treasury.
+- `src/factory/TokenFactoryUSDT.sol`: dual-payment Factory. `FACTORY_VERSION() = 2`, `MAX_CREATION_FEE() = 2e18`, immutable USDT payment token, fixed 2 USDT and 0.00431 BNB payment paths, owner-controlled Treasury.
 - `script/DeployTokenFactoryUSDT.s.sol`: BNB mainnet deployment script. Requires `OWNER`, `TREASURY`, and `DEPLOYER_PRIVATE_KEY`.
 - `frontend/config.js`: chain configuration and fail-closed Factory address.
 - `frontend/create-token.js`: wallet connection, USDT balance/allowance checks, fee/Treasury verification and post-deployment token verification.
