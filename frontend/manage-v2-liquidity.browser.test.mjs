@@ -95,6 +95,11 @@ const mock = String.raw`
               state.reserveToken = 2000000000000000000000n;
               state.reserveWbnb = 2000000000000000000n;
             }
+            if (scenario === "token-change-during-approval") {
+              const input = document.querySelector("#token-address");
+              input.value = "0x2222222222222222222222222222222222222222";
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
             state.approved = amount;
             state.allowance = amount;
             return { wait: async () => ({ status: 1 }) };
@@ -173,6 +178,16 @@ try {
   assert.equal(shifted.args[3], "99500000000000000",
     "minimum BNB amount must use fresh reserves and the exact selected LP amount after approval");
   await shiftedPool.close();
+
+  const changedToken = await browser.newPage();
+  await setup(changedToken, "token-change-during-approval");
+  await changedToken.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await changedToken.getByRole("button", { name: "授权并撤出流动性" }).click();
+  await changedToken.getByText(/授权期间代币地址发生变化/).waitFor();
+  const changedState = await changedToken.evaluate(() => ({ calls: window.__v2Mock.calls.length }));
+  assert.equal(changedState.calls, 0, "must not submit withdrawal against a different token after approval");
+  assert.equal(await changedToken.locator("#withdraw-button").isDisabled(), true);
+  await changedToken.close();
 
   const noLp = await browser.newPage();
   await setup(noLp, "no-lp");
