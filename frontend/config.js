@@ -11,6 +11,6 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   usdtFeeAmount: "2",
   bnbFeeAmount: "0.00431",
   feeTokenAddress: "0x55d398326f99059ff775485246999027b3197955",
-  factoryVersion: 1,
+  factoryVersion: 2,
   factoryAddress: ZERO_ADDRESS
 });
