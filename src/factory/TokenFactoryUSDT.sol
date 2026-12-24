@@ -125,7 +125,9 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
         uint8 decimals_,
         address expectedTreasury
     ) external payable nonReentrant returns (address token) {
-        if (msg.value != BNB_CREATION_FEE) revert IncorrectNativeFee(BNB_CREATION_FEE, msg.value);
+        if (msg.value != BNB_CREATION_FEE) {
+            revert IncorrectNativeFee(BNB_CREATION_FEE, msg.value);
+        }
         if (
             bytes(name_).length == 0 || bytes(name_).length > 64 || bytes(symbol_).length == 0
                 || bytes(symbol_).length > 16 || wholeTokenSupply_ == 0 || decimals_ > 18
