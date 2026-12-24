@@ -52,6 +52,12 @@ contract MockFeeOnTransferUSDT is ERC20 {
     }
 }
 
+contract RejectNativeFeeTreasury {
+    receive() external payable {
+        revert("REJECT_NATIVE_FEE");
+    }
+}
+
 contract TokenFactorySelfOwnerDeploymentHelper {
     function deploy(address initialOwner, address payable treasury, address paymentToken, uint256 creationFee)
         external
@@ -283,6 +289,24 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(creator.balance, creatorBefore);
         assertEq(confirmedTreasury.balance, 0);
         assertEq(changedTreasury.balance, 0);
+        assertEq(factory.tokenCount(), 0);
+    }
+
+    function testBnbPaymentRollsBackWhenTreasuryRejectsNativeTransfer() public {
+        RejectNativeFeeTreasury rejectingTreasury = new RejectNativeFeeTreasury();
+        factory.setTreasury(payable(address(rejectingTreasury)));
+        uint256 bnbFee = factory.BNB_CREATION_FEE();
+        vm.deal(creator, 1 ether);
+        uint256 creatorBefore = creator.balance;
+
+        vm.prank(creator);
+        vm.expectRevert(TokenFactoryUSDT.NativeFeeTransferFailed.selector);
+        factory.createTokenWithBNB{value: bnbFee}(
+            "BNB Token", "BNBT", 1_000, 18, address(rejectingTreasury)
+        );
+
+        assertEq(creator.balance, creatorBefore);
+        assertEq(address(rejectingTreasury).balance, 0);
         assertEq(factory.tokenCount(), 0);
     }
 
