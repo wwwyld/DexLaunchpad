@@ -188,6 +188,12 @@ async function readPositionAfterWithdraw(tokenAddress){
     $("token-metadata").textContent=e.message;
   }
 }
+function invalidatePosition(){
+  position=null;
+  $("position-details").hidden=true;
+  $("withdraw-button").disabled=true;
+  $("withdraw-preview").textContent="读取 LP 后计算";
+}
 let metadataSeq=0;
 async function loadMetadata(){
   const seq=++metadataSeq, value=$("token-address").value.trim();
@@ -201,9 +207,10 @@ async function loadMetadata(){
   }catch(e){if(seq===metadataSeq)$("token-metadata").textContent="读取失败："+(e.shortMessage||e.message);}
 }
 $("connect-button").addEventListener("click",async()=>{try{await connect();status("钱包连接成功。","success");}catch(e){status(e.message,"error");}});
-$("load-button").addEventListener("click",async()=>{try{$("load-button").disabled=true;position=null;await readPosition();status("已读取 V2 LP 资产。","success");}catch(e){status(e.shortMessage||e.message,"error");}finally{$("load-button").disabled=!signer;}});
+$("load-button").addEventListener("click",async()=>{try{$("load-button").disabled=true;invalidatePosition();await readPosition();status("已读取 V2 LP 资产。","success");}catch(e){status(e.shortMessage||e.message,"error");}finally{$("load-button").disabled=!signer;}});
 $("withdraw-button").addEventListener("click",withdraw);
 $("withdraw-percent").addEventListener("change",updatePreview);
+$("token-address").addEventListener("input",invalidatePosition);
 $("token-address").addEventListener("change",loadMetadata);
 $("token-address").addEventListener("blur",loadMetadata);
 if(window.ethereum){window.ethereum.on?.("accountsChanged",()=>window.location.reload());window.ethereum.on?.("chainChanged",()=>window.location.reload());}
