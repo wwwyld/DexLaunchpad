@@ -27,14 +27,16 @@ The address above is Binance-Peg BSC USDT (commonly labelled BSC-USD by explorer
 
 ## Deployment (BSC mainnet)
 
-Use a dedicated deployment key and independently governed owner/treasury wallets (prefer separate multisigs). Never commit private keys or put them in GitHub Pages.
+Use a dedicated deployer key and a Safe-compatible owner multisig with threshold at least 2. Treasury must be a different address. Never commit private keys or put them in GitHub Pages. The deployment script rejects an EOA owner; the workflow also requires the deployer key to be different from the Safe owner.
 
-Set:
-- `OWNER`: factory owner address (multisig recommended).
+For local deployment, set:
+- `OWNER`: Safe owner contract address (must expose `getThreshold()` and `getOwners()`, with threshold >= 2).
 - `TREASURY`: fee receiving address; must differ from owner.
-- `CREATION_FEE_WEI`: default `5000000000000000000` (5 BSC USDT).
-- `DEPLOYER_PRIVATE_KEY`: deployment key, stored only in a local untracked environment.
+- `CREATION_FEE_WEI`: defaults to `5000000000000000000` (5 BSC USDT); the contract hard cap is 5 USDT.
+- `DEPLOYER_PRIVATE_KEY`: dedicated deployer key, stored only in a local untracked environment.
 - `BSC_RPC_URL`: trusted BNB Smart Chain mainnet RPC.
+
+The GitHub Actions deployment workflow uses repository variables `FACTORY_OWNER_SAFE` and `FACTORY_TREASURY`, plus secrets `DEPLOYER_PRIVATE_KEY` and `BSC_MAINNET_RPC_URL`. Its manual trigger defaults to `NO`; a real deployment requires explicitly selecting `YES`. It deploys `TokenFactoryUSDT` at a fixed 5 USDT fee and verifies the deployed payment token, decimals, fee cap, owner, treasury and version. Do not configure these variables/secrets until the Safe and treasury addresses have been independently verified.
 
 Install dependencies and test:
 ```bash
