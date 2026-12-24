@@ -35,7 +35,8 @@ const mock = String.raw`
   const scenario = new URLSearchParams(location.search).get("scenario") || "success";
   const state = { lp: scenario === "no-lp" ? 0n : 1000000000000000000n,
     reserveToken: 1000000000000000000000n, reserveWbnb: 1000000000000000000n,
-    allowance: 0n, approved: 0n, removed: null, calls: [] };
+    allowance: 0n, approved: 0n, removed: null, tokenBalance: 0n,
+    nativeBalance: 1000000000000000000n, calls: [] };
   globalThis.__v2Mock = state;
   const format = (value, decimals) => {
     const n = BigInt(value), d = 10n ** BigInt(decimals);
@@ -53,7 +54,7 @@ const mock = String.raw`
       async getSigner() { return { getAddress: async () => wallet }; }
       async getNetwork() { return { chainId: scenario === "wrong-chain" ? 97n : 56n }; }
       async getCode() { return "0x6001"; }
-      async getBalance() { return 1000000000000000000n; }
+      async getBalance() { return state.nativeBalance; }
       async getFeeData() { return { gasPrice: 1000000000n, maxFeePerGas: null }; }
     },
     Contract: class {
@@ -63,6 +64,7 @@ const mock = String.raw`
           this.name = async () => "Sample Token";
           this.symbol = async () => "SAMP";
           this.decimals = async () => 18;
+          this.balanceOf = async () => state.tokenBalance;
         }
         if (address === factoryAddress) this.getPair = async () =>
           scenario === "no-pair" ? "0x0000000000000000000000000000000000000000" : pairAddress;
@@ -73,7 +75,10 @@ const mock = String.raw`
             state.calls.push(args.map(v => typeof v === "bigint" ? v.toString() : v));
             state.removed = args[1];
             state.lp -= args[1];
-            return { hash: "0x" + "a".repeat(64), wait: async () => ({ status: 1 }) };
+            state.tokenBalance += 50000000000000000000n;
+            state.nativeBalance += 50000000000000000n;
+            return { hash: "0x" + "a".repeat(64), gasPrice: 1000000000n,
+              wait: async () => ({ status: 1, gasUsed: 0n, gasPrice: 1000000000n }) };
           };
           this.removeLiquidityETH.estimateGas = async () => 180000n;
         }
@@ -130,6 +135,7 @@ try {
   await page.locator("#withdraw-percent").selectOption("50");
   await page.getByRole("button", { name: "授权并撤出流动性" }).click();
   await page.getByText(/撤出成功/).waitFor();
+  assert.match(await page.locator("#status").textContent(), /本次实际到账：50 SAMP \+ 0\.05 BNB/);
   const result = await page.evaluate(() => ({
     lp: window.__v2Mock.lp.toString(),
     approved: window.__v2Mock.approved.toString(),
