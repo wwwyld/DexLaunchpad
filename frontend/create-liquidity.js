@@ -104,9 +104,10 @@ async function addLiquidity(event) {
     const wbnbAddress = validAddress(WBNB_ADDRESS, "WBNB");
     const tokenAmountText = $("token-amount").value.trim();
     const bnbAmountText = $("quote-amount").value.trim();
-    if (!/^\d+(\.\d{1,18})?$/.test(tokenAmountText) || Number(tokenAmountText) <= 0) throw new Error("代币数量必须大于 0，最多 18 位小数");
-    if (!/^\d+(\.\d{1,18})?$/.test(bnbAmountText) || Number(bnbAmountText) <= 0) throw new Error("BNB 数量必须大于 0，最多 18 位小数");
+    if (!/^\d+(\.\d{1,36})?$/.test(tokenAmountText)) throw new Error("代币数量格式无效，最多支持 36 位小数（仍受代币精度限制）");
+    if (!/^\d+(\.\d{1,18})?$/.test(bnbAmountText)) throw new Error("BNB 数量格式无效，最多 18 位小数");
     const bnbAmount = ethers.parseEther(bnbAmountText);
+    if (bnbAmount <= 0n) throw new Error("BNB 数量必须大于 0");
     if (tokenAddress.toLowerCase() === wbnbAddress.toLowerCase()) throw new Error("代币地址不能填写 WBNB 地址");
     const deadline = Math.floor(Date.now() / 1000) + 10 * 60;
 
