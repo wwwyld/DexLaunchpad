@@ -164,6 +164,12 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.treasury(), nextTreasury);
     }
 
+    function testRejectsFactoryAsTreasury() public {
+        vm.expectRevert(TokenFactoryUSDT.TreasuryCannotBeFactory.selector);
+        factory.setTreasury(payable(address(factory)));
+        assertEq(factory.treasury(), treasury);
+    }
+
     function testFuzzCreateTokenSupply(uint96 amount) public {
         vm.assume(amount > 0);
         vm.prank(creator);
