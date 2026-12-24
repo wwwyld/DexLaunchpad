@@ -9,10 +9,10 @@ const [createToken, recovery, deploy, workflow] = await Promise.all([
   read("../.github/workflows/deploy-bsc-mainnet-factory.yml")
 ]);
 
-assert.match(createToken, /provider\.getCode\(ownerAddress\) !== "0x"/);
-assert.match(recovery, /provider\.getCode\(ownerAddress\) === "0x"/);
-assert.match(deploy, /require\(owner\.code\.length == 0, "OWNER_MUST_BE_EOA"\)/);
-assert.match(workflow, /cast code "\$OWNER"/);
+assert.match(createToken, /ownerCode === "0x" \|\| \/\^0xef0100\[0-9a-f\]\{40\}\$\/i\.test\(ownerCode\)/);
+assert.match(recovery, /ownerCode === "0x" \|\| \/\^0xef0100\[0-9a-f\]\{40\}\$\/i\.test\(ownerCode\)/);
+assert.match(deploy, /ownerCode\.length == 23 && ownerCode\[0\] == 0xef && ownerCode\[1\] == 0x01 && ownerCode\[2\] == 0x00/);
+assert.match(workflow, /OWNER_CODE.*0xef0100/);
 assert.match(workflow, /OWNER must be a regular EOA wallet/);
 
 for (const [label, source] of [["create-token.js", createToken], ["factory-recovery.js", recovery], ["deployment script", deploy]]) {
