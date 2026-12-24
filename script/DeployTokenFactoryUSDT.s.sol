@@ -56,5 +56,6 @@ contract DeployTokenFactoryUSDT is Script {
         console2.log("Owner:", owner);
         console2.log("Treasury:", treasury);
         console2.log("Creation fee (USDT base units):", creationFee);
+        console2.log("Creation fee (fixed BNB wei):", factory.BNB_CREATION_FEE());
     }
 }
