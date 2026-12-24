@@ -63,7 +63,10 @@ function mockEthers() {
             this.name=async()=>"Sample Asset";this.symbol=async()=>"SAMP";this.decimals=async()=>18n;
             this.totalSupply=async()=>5000000n*10n**18n;this.balanceOf=async()=>window.__tokenBalance ?? amount;
             this.allowance=async()=>state.approved?amount:0n;
-            this.approve=async()=>{state.approved=true;return {hash:"0x"+"cd".repeat(32),wait:async()=>({status:1})};};
+            this.approve=async()=>{state.approved=true;return {hash:"0x"+"cd".repeat(32),wait:async()=>{
+              if(scenario==="input-change-during-approval") document.querySelector("#token-amount").value="200000";
+              return {status:1};
+            }};};
             this.approve.estimateGas=async()=>50000n;
           } else if(this.address===router.toLowerCase()){
             this.factory=async()=>factory;this.WETH=async()=>wbnb;
@@ -144,7 +147,21 @@ try {
   assert.equal(raceResult,false,"must not submit add-liquidity after a pair appears during approval");
   await poolRace.close();
 
-  console.log("PancakeSwap V2 liquidity browser tests passed: generic token metadata, wallet connection, dynamic insufficient-balance message, approval, pair creation race rejection, pair verification, LP balance verification, and transaction link.");
+  const editedInput=await browser.newPage();
+  await configure(editedInput,testWallet);
+  await editedInput.goto(base+"?scenario=input-change-during-approval");
+  await editedInput.locator("#token-address").fill(tokenAddress);
+  await editedInput.locator("#token-amount").fill("100000");
+  await editedInput.locator("#quote-amount").fill("0.003327");
+  await editedInput.getByRole("button",{name:"连接 OKX 钱包"}).click();
+  await editedInput.locator("#create-pool-button").click();
+  await editedInput.waitForFunction(()=>document.querySelector("#status")?.dataset.kind==="error");
+  assert.match(await editedInput.locator("#status").textContent(),/投入数量发生变化/);
+  const editedSubmit=await editedInput.evaluate(()=>window.__mockState?.added ?? false);
+  assert.equal(editedSubmit,false,"must cancel when the user changes liquidity inputs during approval");
+  await editedInput.close();
+
+  console.log("PancakeSwap V2 liquidity browser tests passed: metadata, wallet connection, balance checks, approval, pair-creation race rejection, edited-input rejection, Pair verification, LP balance verification, and transaction link.");
 } finally {
   await browser.close();
   await new Promise(resolve=>server.close(resolve));
