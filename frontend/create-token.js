@@ -5,6 +5,7 @@ const cfg = window.DEX_LAUNCHPAD_CONFIG || {};
 const ZERO_ADDRESS = ethers.ZeroAddress;
 const FACTORY_ABI = [
   "function FACTORY_VERSION() view returns (uint256)",
+  "function MAX_CREATION_FEE() view returns (uint256)",
   "function creationFee() view returns (uint256)",
   "function treasury() view returns (address)",
   "function paymentToken() view returns (address)",
@@ -92,8 +93,9 @@ async function validateFactory() {
   if (usdtCode === "0x") throw new Error("配置的 BSC USDT 地址没有合约代码，拒绝收款");
   factory = new ethers.Contract(address, FACTORY_ABI, signer);
   paymentToken = new ethers.Contract(cfg.usdtAddress, ERC20_ABI, signer);
-  const [version, onchainPaymentToken, onchainDecimals, symbol, liveFee, treasury] = await Promise.all([
+  const [version, maxCreationFee, onchainPaymentToken, onchainDecimals, symbol, liveFee, treasury] = await Promise.all([
     factory.FACTORY_VERSION(),
+    factory.MAX_CREATION_FEE(),
     factory.paymentToken(),
     paymentToken.decimals(),
     paymentToken.symbol(),
@@ -107,6 +109,9 @@ async function validateFactory() {
   }
   $("treasury-address").textContent = confirmedTreasury;
   if (BigInt(version) !== 1n) throw new Error("Factory 版本不兼容，已阻止发币");
+  if (BigInt(maxCreationFee) !== 5n * 10n ** 18n || liveFee > maxCreationFee) {
+    throw new Error("Factory 服务费上限与官网公布的 5 USDT 不一致，已阻止付款");
+  }
   if (onchainPaymentToken.toLowerCase() !== cfg.usdtAddress.toLowerCase()) {
     throw new Error("Factory 收款币种与官网配置不一致，已阻止付款");
   }
