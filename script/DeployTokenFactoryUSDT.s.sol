@@ -14,7 +14,7 @@ contract DeployTokenFactoryUSDT is Script {
         require(block.chainid == 56, "BSC_MAINNET_ONLY");
         address owner = vm.envAddress("OWNER");
         address payable treasury = payable(vm.envAddress("TREASURY"));
-        uint256 creationFee = vm.envOr("CREATION_FEE_WEI", uint256(1 ether));
+        uint256 creationFee = vm.envOr("CREATION_FEE_WEI", uint256(5 ether));
         uint256 deployerKey = uint256(vm.envBytes32("DEPLOYER_PRIVATE_KEY"));
 
         require(owner != address(0), "OWNER_ZERO_ADDRESS");
