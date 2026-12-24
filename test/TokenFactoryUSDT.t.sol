@@ -87,7 +87,7 @@ contract TokenFactoryUSDTTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(TokenFactoryUSDT.IncorrectPaymentReceived.selector, fee, fee - fee / 100)
         );
-        taxedFactory.createToken("Taxed Token", "TAX", 1_000, 18, fee);
+        taxedFactory.createToken("Taxed Token", "TAX", 1_000, 18, fee, treasury);
 
         assertEq(taxedUsdt.balanceOf(creator), 100 ether);
         assertEq(taxedUsdt.balanceOf(treasury), 0);
@@ -103,7 +103,7 @@ contract TokenFactoryUSDTTest is Test {
 
     function testCreateTokenCollectsExactFeeAndMintsFixedSupply() public {
         vm.prank(creator);
-        address tokenAddress = factory.createToken("Example Token", "EXT", 1_000_000, 18, fee);
+        address tokenAddress = factory.createToken("Example Token", "EXT", 1_000_000, 18, fee, treasury);
 
         LaunchToken token = LaunchToken(tokenAddress);
         assertEq(token.name(), "Example Token");
@@ -120,7 +120,7 @@ contract TokenFactoryUSDTTest is Test {
     function testDeploymentFailureRollsBackUSDTTransferAndAllowance() public {
         vm.prank(creator);
         vm.expectRevert();
-        factory.createToken("Overflow", "OVF", type(uint256).max, 1, fee);
+        factory.createToken("Overflow", "OVF", type(uint256).max, 1, fee, treasury);
         assertEq(usdt.balanceOf(creator), 100 ether);
         assertEq(usdt.balanceOf(treasury), 0);
         assertEq(usdt.allowance(creator, address(factory)), type(uint256).max);
@@ -131,7 +131,7 @@ contract TokenFactoryUSDTTest is Test {
         usdt.burn(creator, 100 ether);
         vm.prank(creator);
         vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.InsufficientPaymentBalance.selector, fee, 0));
-        factory.createToken("Example", "EXT", 100, 18, fee);
+        factory.createToken("Example", "EXT", 100, 18, fee, treasury);
     }
 
     function testRejectsInsufficientAllowance() public {
@@ -139,14 +139,31 @@ contract TokenFactoryUSDTTest is Test {
         usdt.approve(address(factory), 0);
         vm.prank(creator);
         vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.InsufficientPaymentAllowance.selector, fee, 0));
-        factory.createToken("Example", "EXT", 100, 18, fee);
+        factory.createToken("Example", "EXT", 100, 18, fee, treasury);
+    }
+
+    function testRejectsTreasuryChangeAfterUserConfirmation() public {
+        address confirmedTreasury = treasury;
+        address changedTreasury = address(0xABCD);
+        factory.setTreasury(payable(changedTreasury));
+
+        vm.prank(creator);
+        vm.expectRevert(
+            abi.encodeWithSelector(TokenFactoryUSDT.TreasuryChanged.selector, changedTreasury, confirmedTreasury)
+        );
+        factory.createToken("Example", "EXT", 100, 18, fee, confirmedTreasury);
+
+        assertEq(usdt.balanceOf(creator), 100 ether);
+        assertEq(usdt.balanceOf(confirmedTreasury), 0);
+        assertEq(usdt.balanceOf(changedTreasury), 0);
+        assertEq(factory.tokenCount(), 0);
     }
 
     function testRejectsFeeIncreaseAboveUserMaximum() public {
         factory.setCreationFee(6 ether);
         vm.prank(creator);
         vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, 6 ether, fee));
-        factory.createToken("Example", "EXT", 100, 18, fee);
+        factory.createToken("Example", "EXT", 100, 18, fee, treasury);
         assertEq(usdt.balanceOf(creator), 100 ether);
     }
 
@@ -208,7 +225,7 @@ contract TokenFactoryUSDTTest is Test {
     function testFuzzCreateTokenSupply(uint96 amount) public {
         vm.assume(amount > 0);
         vm.prank(creator);
-        address tokenAddress = factory.createToken("Fuzz", "FUZ", amount, 0, fee);
+        address tokenAddress = factory.createToken("Fuzz", "FUZ", amount, 0, fee, treasury);
         assertEq(LaunchToken(tokenAddress).totalSupply(), amount);
         assertEq(usdt.balanceOf(treasury), fee);
     }
