@@ -1,5 +1,4 @@
-// BNB Smart Chain mainnet configuration.
-// Keep the factory fail-closed until the existing BNB-fee Factory address is verified on-chain.
+// BNB Smart Chain mainnet configuration for the fixed 2 USDT launch fee.
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
@@ -8,7 +7,9 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   chainName: "BNB Smart Chain",
   rpcUrl: "https://bsc-dataseed.bnbchain.org",
   explorerUrl: "https://bscscan.com",
-  feeAsset: "BNB",
-  factoryVersion: 2,
+  feeAsset: "USDT",
+  feeAmount: "2",
+  feeTokenAddress: "0x55d398326f99059ff775485246999027b3197955",
+  factoryVersion: 3,
   factoryAddress: ZERO_ADDRESS
 });
