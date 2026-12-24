@@ -1,6 +1,5 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm";
 
-const BNB_CNY_REFERENCE = 3005.88;
 const ROUTER_ADDRESS = "0x10ED43C718714eb63d5aA57B78B54704E256024E";
 const FACTORY_ADDRESS = "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73";
 const WBNB_ADDRESS = "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c";
@@ -318,5 +317,5 @@ if (window.ethereum) {
   window.ethereum.on?.("chainChanged", () => window.location.reload());
 }
 const networkGate = $("network-gate");
-if (networkGate) networkGate.textContent = "BNB Smart Chain 主网 · PancakeSwap V2 · BNB 参考价格约 ¥" + BNB_CNY_REFERENCE + "。实际金额以提交时市场价格为准。";
+if (networkGate) networkGate.textContent = "BNB Smart Chain 主网 · PancakeSwap V2 · 实际价格以链上池子和交易执行结果为准。";
 $("create-pool-button").textContent = "连接钱包后自动加池";
