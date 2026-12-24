@@ -61,8 +61,6 @@ jobs:
           KEY="$DEPLOYER_PRIVATE_KEY"
           KEY="${KEY#0x}"
           [[ "$KEY" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "::error::DEPLOYER_PRIVATE_KEY must be a 32-byte hex private key"; exit 1; }
-          SCALAR=$((16#${KEY:0:8}))
-          test "$SCALAR" -ge 0
           printf 'DEPLOYER_PRIVATE_KEY=0x%s\n' "$KEY" >> "$GITHUB_ENV"
           ACTUAL_DEPLOYER="$(cast wallet address --private-key "0x$KEY")"
           [[ "${ACTUAL_DEPLOYER,,}" != "${OWNER,,}" ]] || { echo "::error::Use a dedicated deployer key, not the Safe owner address"; exit 1; }
