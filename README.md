@@ -1,13 +1,13 @@
 # DexLaunchpad
 
-A BNB Smart Chain token launchpad. The current client milestone focuses on transparent fixed-supply token creation with a 2 BSC-USDT service fee.
+A BNB Smart Chain token launchpad. The current client milestone focuses on transparent fixed-supply token creation with a 5 BSC-USDT service fee.
 
 ## Current launch-fee implementation
 
 - Network: BNB Smart Chain mainnet, chain ID 56.
 - Payment asset: BEP-20 Binance-Peg USDT at `0x55d398326f99059fF775485246999027B3197955`.
 - Payment-token decimals: 18 on this BSC contract. One USDT is `1000000000000000000` base units.
-- Service fee: 2 USDT by default; the owner can update it on-chain within the factory cap.
+- Service fee: 5 USDT by default; the owner can update it on-chain within the factory cap.
 - BNB Gas: paid separately by the customer.
 - First use requires an ERC-20 approval transaction. Approval does not transfer USDT.
 - The subsequent factory call transfers the exact current fee to Treasury and deploys the fixed-supply token in the same transaction. If token deployment fails, the entire transaction including the USDT transfer reverts.
@@ -32,7 +32,7 @@ Use a dedicated deployment key and independently governed owner/treasury wallets
 Set:
 - `OWNER`: factory owner address (multisig recommended).
 - `TREASURY`: fee receiving address; must differ from owner.
-- `CREATION_FEE_WEI`: default `2000000000000000000` (2 BSC USDT).
+- `CREATION_FEE_WEI`: default `5000000000000000000` (2 BSC USDT).
 - `DEPLOYER_PRIVATE_KEY`: deployment key, stored only in a local untracked environment.
 - `BSC_RPC_URL`: trusted BNB Smart Chain mainnet RPC.
 
@@ -53,7 +53,7 @@ After deployment, independently verify on BscScan:
 1. Factory source and constructor parameters.
 2. `paymentToken()` equals the BSC USDT address above.
 3. `paymentTokenDecimals()` equals 18.
-4. `creationFee()` equals `2e18`.
+4. `creationFee()` equals `5e18`.
 5. `treasury()` and `owner()` are the intended distinct addresses.
 6. `FACTORY_VERSION()` equals 1.
 
