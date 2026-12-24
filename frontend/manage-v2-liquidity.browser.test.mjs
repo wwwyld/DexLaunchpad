@@ -142,6 +142,10 @@ try {
   assert.equal(result.args[2], "49750000000000000000");
   assert.equal(result.args[3], "49750000000000000");
   assert.equal(result.args[4], wallet);
+  await page.locator("#token-address").fill("0x2222222222222222222222222222222222222222");
+  assert.equal(await page.locator("#withdraw-button").isDisabled(), true,
+    "changing token input must invalidate the previously loaded LP position");
+  assert.equal(await page.locator("#position-details").isHidden(), true);
   await page.close();
 
   const shiftedPool = await browser.newPage();
@@ -183,7 +187,7 @@ try {
   await wrongChain.getByText(/请切换到 BNB Smart Chain 主网/).waitFor();
   assert.equal(await wrongChain.locator("#withdraw-button").isDisabled(), true);
   await wrongChain.close();
-  console.log("V2 LP browser tests passed: wallet, pair lookup, LP balance/share, approval, exact withdrawal bounds, reserve changes during approval, partial withdrawal, recipient, no-LP, no-pair, wrong-chain.");
+  console.log("V2 LP browser tests passed: wallet, pair lookup, LP balance/share, approval, exact withdrawal bounds, reserve changes during approval, partial withdrawal, recipient, stale-position invalidation, no-LP, no-pair, wrong-chain.");
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));
