@@ -8,7 +8,7 @@ const FACTORY_ABI = [
   "function creationFee() view returns (uint256)",
   "function treasury() view returns (address)",
   "function paymentToken() view returns (address)",
-  "function createToken(string name,string symbol,uint256 wholeTokenSupply,uint8 decimals,uint256 maxFee) returns (address)",
+  "function createToken(string name,string symbol,uint256 wholeTokenSupply,uint8 decimals,uint256 maxFee,address expectedTreasury) returns (address)",
   "function isLaunchToken(address token) view returns (bool)",
   "event TokenCreated(address indexed token,address indexed creator,address indexed paymentToken,uint256 creationFee)"
 ];
@@ -92,14 +92,20 @@ async function validateFactory() {
   if (usdtCode === "0x") throw new Error("配置的 BSC USDT 地址没有合约代码，拒绝收款");
   factory = new ethers.Contract(address, FACTORY_ABI, signer);
   paymentToken = new ethers.Contract(cfg.usdtAddress, ERC20_ABI, signer);
-  const [version, onchainPaymentToken, onchainDecimals, symbol, liveFee] = await Promise.all([
+  const [version, onchainPaymentToken, onchainDecimals, symbol, liveFee, treasury] = await Promise.all([
     factory.FACTORY_VERSION(),
     factory.paymentToken(),
     paymentToken.decimals(),
     paymentToken.symbol(),
-    factory.creationFee()
+    factory.creationFee(),
+    factory.treasury()
   ]);
   $("creation-fee").textContent = ethers.formatUnits(liveFee, cfg.usdtDecimals) + " USDT（BNB Gas 另计）";
+  const confirmedTreasury = ethers.getAddress(treasury);
+  if (confirmedTreasury === ZERO_ADDRESS || confirmedTreasury === address) {
+    throw new Error("Factory 收款金库地址无效，已阻止付款");
+  }
+  $("treasury-address").textContent = confirmedTreasury;
   if (BigInt(version) !== 1n) throw new Error("Factory 版本不兼容，已阻止发币");
   if (onchainPaymentToken.toLowerCase() !== cfg.usdtAddress.toLowerCase()) {
     throw new Error("Factory 收款币种与官网配置不一致，已阻止付款");
@@ -107,7 +113,7 @@ async function validateFactory() {
   if (Number(onchainDecimals) !== Number(cfg.usdtDecimals) || symbol !== "USDT") {
     throw new Error("BSC USDT 精度或符号校验失败，已阻止付款");
   }
-  return address;
+  return { address, treasury: confirmedTreasury };
 }
 function validateForm() {
   const name = $("token-name").value.trim();
@@ -165,7 +171,9 @@ async function createToken(event) {
         throw new Error("等待授权期间钱包网络或账户发生变化；已取消发币，请重新连接并确认");
       }
     };
-    const factoryAddress = await validateFactory();
+    const factoryInfo = await validateFactory();
+    const factoryAddress = factoryInfo.address;
+    const expectedTreasury = factoryInfo.treasury;
     const fee = await factory.creationFee();
     if (fee <= 0n) throw new Error("Factory 当前服务费配置无效");
     const feeText = ethers.formatUnits(fee, cfg.usdtDecimals);
@@ -199,10 +207,14 @@ async function createToken(event) {
     const currentFee = await factory.creationFee();
     if (currentFee <= 0n) throw new Error("Factory 当前服务费配置无效");
     if (currentFee > fee) throw new Error("平台服务费刚刚上调，已取消交易；请刷新后重新确认");
-    const [latestBalance, latestAllowance] = await Promise.all([
+    const [latestBalance, latestAllowance, latestTreasury] = await Promise.all([
       paymentToken.balanceOf(creatorAccount),
-      paymentToken.allowance(creatorAccount, factoryAddress)
+      paymentToken.allowance(creatorAccount, factoryAddress),
+      factory.treasury()
     ]);
+    if (ethers.getAddress(latestTreasury) !== expectedTreasury) {
+      throw new Error("授权期间平台收款金库发生变化，已取消发币；请重新核对收款地址");
+    }
     if (latestBalance < currentFee) throw new Error("USDT 余额在授权期间发生变化，当前余额不足");
     if (latestAllowance < currentFee) throw new Error("USDT 授权额度不足，请重新授权后再试");
     await assertWalletUnchanged();
@@ -213,8 +225,12 @@ async function createToken(event) {
 
     await assertWalletUnchanged();
     assertFormUnchanged();
+    const finalTreasury = ethers.getAddress(await factory.treasury());
+    if (finalTreasury !== expectedTreasury) {
+      throw new Error("提交前平台收款金库发生变化，已取消发币；请重新核对收款地址");
+    }
     const tx = await factory.createToken(
-      values.name, values.symbol, values.supply, values.decimals, fee
+      values.name, values.symbol, values.supply, values.decimals, fee, expectedTreasury
     );
     status("发币交易已提交。USDT 收款与代币部署在同一笔交易中，等待链上确认…", "pending");
     const receipt = await tx.wait();
