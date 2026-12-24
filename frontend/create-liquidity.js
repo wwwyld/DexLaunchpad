@@ -104,6 +104,14 @@ async function addLiquidity(event) {
     const wbnbAddress = validAddress(WBNB_ADDRESS, "WBNB");
     const tokenAmountText = $("token-amount").value.trim();
     const bnbAmountText = $("quote-amount").value.trim();
+    const assertInputsUnchanged = () => {
+      const currentToken = validAddress($("token-address").value.trim(), "代币合约");
+      if (currentToken !== tokenAddress ||
+          $("token-amount").value.trim() !== tokenAmountText ||
+          $("quote-amount").value.trim() !== bnbAmountText) {
+        throw new Error("等待授权或确认期间，代币地址/投入数量发生变化；已取消加池，请重新检查报价");
+      }
+    };
     if (!/^\d+(\.\d{1,36})?$/.test(tokenAmountText)) throw new Error("代币数量格式无效，最多支持 36 位小数（仍受代币精度限制）");
     if (!/^\d+(\.\d{1,18})?$/.test(bnbAmountText)) throw new Error("BNB 数量格式无效，最多 18 位小数");
     const bnbAmount = ethers.parseEther(bnbAmountText);
@@ -211,8 +219,9 @@ async function addLiquidity(event) {
       if (!approveReceipt || approveReceipt.status !== 1) throw new Error("代币授权交易失败");
     }
 
-    // Approval may take time. Revalidate wallet context and allowance before
-    // using the earlier quote to construct a liquidity transaction.
+    // Approval may take time. Do not silently reuse a quote after the user edits
+    // the token or amounts that were approved and priced earlier.
+    assertInputsUnchanged();
     const [activeNetwork, activeAccount, confirmedAllowance, refreshedPairAddress] = await Promise.all([
       provider.getNetwork(),
       signer.getAddress(),
@@ -273,6 +282,7 @@ async function addLiquidity(event) {
       }
     }
 
+    assertInputsUnchanged();
     const addGas = await router.addLiquidityETH.estimateGas(
       tokenAddress, tokenAmount, minToken, minBnb, account, deadline,
       { value: bnbAmount }
@@ -286,6 +296,11 @@ async function addLiquidity(event) {
       throw new Error("授权已完成，但剩余 BNB 不足以安全提交加池交易。请勿重复授权；当前授权额度已生效。");
     }
 
+    assertInputsUnchanged();
+    const [sendNetwork, sendAccount] = await Promise.all([provider.getNetwork(), signer.getAddress()]);
+    if (sendNetwork.chainId !== 56n || ethers.getAddress(sendAccount) !== account) {
+      throw new Error("提交前钱包网络或账户发生变化，已取消加池；请重新连接并检查");
+    }
     status("授权完成。即将向 PancakeSwap V2 添加 " + tokenAmountText + " 枚代币 + " + bnbAmountText + " BNB，请在 OKX 确认第二笔交易。", "pending");
     const pairBefore = pairAddress === ethers.ZeroAddress ? null : new ethers.Contract(pairAddress, PAIR_ABI, provider);
     const lpBefore = pairBefore ? await pairBefore.balanceOf(account) : 0n;
