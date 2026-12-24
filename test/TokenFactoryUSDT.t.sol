@@ -99,6 +99,7 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.paymentTokenDecimals(), 18);
         assertEq(factory.creationFee(), 2 ether);
         assertEq(factory.MAX_CREATION_FEE(), 2 ether);
+        assertEq(factory.BNB_CREATION_FEE(), 0.00431 ether);
         assertEq(address(factory.paymentToken()), address(usdt));
     }
 
