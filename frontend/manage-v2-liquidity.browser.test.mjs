@@ -34,6 +34,7 @@ const mock = String.raw\`
   const wbnb = "WBNB_PLACEHOLDER", routerAddress = "ROUTER_PLACEHOLDER", factoryAddress = "FACTORY_PLACEHOLDER";
   const scenario = new URLSearchParams(location.search).get("scenario") || "success";
   const state = { lp: scenario === "no-lp" ? 0n : 1000000000000000000n,
+    reserveToken: 1000000000000000000000n, reserveWbnb: 1000000000000000000n,
     allowance: 0n, approved: 0n, removed: null, calls: [] };
   globalThis.__v2Mock = state;
   const format = (value, decimals) => {
@@ -79,11 +80,16 @@ const mock = String.raw\`
         if (address === pairAddress) {
           this.token0 = async () => token;
           this.token1 = async () => wbnb;
-          this.getReserves = async () => [1000000000000000000000n, 1000000000000000000n, 0];
+          this.getReserves = async () => [state.reserveToken, state.reserveWbnb, 0];
           this.totalSupply = async () => 10000000000000000000n;
           this.balanceOf = async () => state.lp;
           this.allowance = async () => state.allowance;
           this.approve = async (_spender, amount) => {
+            if (scenario === "pool-shift-during-approval") {
+              state.lp = 2000000000000000000n;
+              state.reserveToken = 2000000000000000000000n;
+              state.reserveWbnb = 2000000000000000000n;
+            }
             state.approved = amount;
             state.allowance = amount;
             return { wait: async () => ({ status: 1 }) };
@@ -138,6 +144,25 @@ try {
   assert.equal(result.args[4], wallet);
   await page.close();
 
+  const shiftedPool = await browser.newPage();
+  await setup(shiftedPool, "pool-shift-during-approval");
+  await shiftedPool.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await shiftedPool.locator("#withdraw-percent").selectOption("50");
+  await shiftedPool.getByRole("button", { name: "授权并撤出流动性" }).click();
+  await shiftedPool.getByText(/撤出成功/).waitFor();
+  const shifted = await shiftedPool.evaluate(() => ({
+    lp: window.__v2Mock.lp.toString(),
+    args: window.__v2Mock.calls[0]
+  }));
+  assert.equal(shifted.lp, "1500000000000000000");
+  assert.equal(shifted.args[1], "500000000000000000",
+    "withdrawal LP amount must remain the originally selected exact LP quantity");
+  assert.equal(shifted.args[2], "99500000000000000000",
+    "minimum token amount must use fresh reserves and the exact selected LP amount after approval");
+  assert.equal(shifted.args[3], "99500000000000000",
+    "minimum BNB amount must use fresh reserves and the exact selected LP amount after approval");
+  await shiftedPool.close();
+
   const noLp = await browser.newPage();
   await setup(noLp, "no-lp");
   await noLp.getByRole("button", { name: "读取 V2 LP 余额" }).click();
@@ -158,7 +183,7 @@ try {
   await wrongChain.getByText(/请切换到 BNB Smart Chain 主网/).waitFor();
   assert.equal(await wrongChain.locator("#withdraw-button").isDisabled(), true);
   await wrongChain.close();
-  console.log("V2 LP browser tests passed: wallet, pair lookup, LP balance/share, approval, exact withdrawal bounds, partial withdrawal, recipient, no-LP, no-pair, wrong-chain.");
+  console.log("V2 LP browser tests passed: wallet, pair lookup, LP balance/share, approval, exact withdrawal bounds, reserve changes during approval, partial withdrawal, recipient, no-LP, no-pair, wrong-chain.");
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));
