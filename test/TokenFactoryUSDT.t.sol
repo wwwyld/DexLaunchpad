@@ -30,7 +30,6 @@ contract MockSixDecimalUSDT is ERC20 {
     }
 }
 
-
 contract MockFeeOnTransferUSDT is ERC20 {
     constructor() ERC20("Taxed USD", "tUSDT") {}
 
@@ -67,7 +66,6 @@ contract TokenFactoryUSDTTest is Test {
         vm.prank(creator);
         usdt.approve(address(factory), type(uint256).max);
     }
-
 
     function testRejectsFeeOnTransferPaymentTokenAndRollsBack() public {
         MockFeeOnTransferUSDT taxedUsdt = new MockFeeOnTransferUSDT();
