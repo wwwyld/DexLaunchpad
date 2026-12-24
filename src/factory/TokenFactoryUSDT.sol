@@ -52,6 +52,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
         if (initialOwner_ == address(0) || treasury_ == address(0) || paymentToken_ == address(0)) {
             revert InvalidAddress();
         }
+        if (initialOwner_ == address(this)) revert OwnerCannotBeFactory();
         if (treasury_ == initialOwner_) revert OwnerTreasuryMustDiffer();
         if (treasury_ == address(this)) revert TreasuryCannotBeFactory();
         if (paymentToken_.code.length == 0) revert InvalidPaymentToken();
