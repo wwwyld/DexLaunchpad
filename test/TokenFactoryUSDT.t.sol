@@ -98,6 +98,7 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.FACTORY_VERSION(), 1);
         assertEq(factory.paymentTokenDecimals(), 18);
         assertEq(factory.creationFee(), 5 ether);
+        assertEq(factory.MAX_CREATION_FEE(), 5 ether);
         assertEq(address(factory.paymentToken()), address(usdt));
     }
 
@@ -181,6 +182,11 @@ contract TokenFactoryUSDTTest is Test {
     function testOwnerAndTreasuryMustDiffer() public {
         vm.expectRevert(TokenFactoryUSDT.OwnerTreasuryMustDiffer.selector);
         new TokenFactoryUSDT(address(this), payable(address(this)), address(usdt), fee);
+    }
+
+    function testRejectsInitialFeeAboveFiveUsdtCap() public {
+        vm.expectRevert(TokenFactoryUSDT.InvalidFee.selector);
+        new TokenFactoryUSDT(address(this), payable(treasury), address(usdt), 6 ether);
     }
 
     function testRejectsZeroCreationFeeAtDeployment() public {
