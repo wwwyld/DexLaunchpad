@@ -176,8 +176,14 @@ async function addLiquidity(event) {
       }
     }
 
+    if (expectedToken <= 0n || expectedBnb <= 0n) {
+      throw new Error("按当前池子比例计算出的有效投入金额为零；请提高投入数量后再试。");
+    }
     const minToken = expectedToken * BigInt(10000 - SLIPPAGE_BPS) / 10000n;
     const minBnb = expectedBnb * BigInt(10000 - SLIPPAGE_BPS) / 10000n;
+    if (minToken <= 0n || minBnb <= 0n) {
+      throw new Error("投入金额过小，无法形成有效的滑点保护；请提高投入数量后再试。");
+    }
     const allowance = await token.allowance(account, routerAddress);
     const feeData = await provider.getFeeData();
     const gasPrice = feeData.maxFeePerGas ?? feeData.gasPrice;
