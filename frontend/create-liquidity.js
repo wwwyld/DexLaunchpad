@@ -229,8 +229,14 @@ async function addLiquidity(event) {
       throw new Error("授权交易已确认，但链上授权额度仍不足；请检查代币授权后重试");
     }
 
-    // Re-read the pair after approval. If another transaction created or moved
-    // the pool while the user was approving, reject a materially stale quote.
+    // A pair appearing/disappearing during approval invalidates the pre-approval
+    // quote. Ask the user to reload the pool state instead of guessing its price.
+    if (refreshedPairAddress !== pairAddress) {
+      throw new Error("授权期间交易对状态发生变化（可能刚刚有人创建了池子），已取消加池；请重新读取池子价格后再试");
+    }
+
+    // Re-read the pair after approval. If another transaction moved the pool
+    // while the user was approving, reject a materially stale quote.
     if (refreshedPairAddress !== ethers.ZeroAddress) {
       const refreshedPair = new ethers.Contract(refreshedPairAddress, PAIR_ABI, provider);
       const [freshReserves, freshToken0, freshToken1] = await Promise.all([
