@@ -19,6 +19,8 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const browser = await chromium.launch({ headless: true });
+const configSource = (await readFile(path.join(root, "frontend/config.js"), "utf8"))
+  .replace("factoryAddress: ZERO_ADDRESS", 'factoryAddress: "0x477200000000000000000000000000000000c18c"');
 const mock = `
 const state = window.__launchState = { createCalls: 0 };
 const factory = "0x477200000000000000000000000000000000c18c";
@@ -52,6 +54,7 @@ export const ethers = {
 `;
 async function pageFor(mode) {
   const page=await browser.newPage();
+  await page.route("**/config.js*",r=>r.fulfill({status:200,contentType:"text/javascript",body:configSource}));
   await page.route("https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm",r=>r.fulfill({status:200,contentType:"text/javascript",body:mock}));
   await page.addInitScript(mode=>{
     window.__wallet="0xf5490000000000000000000000000000000090dc";
