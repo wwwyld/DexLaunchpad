@@ -34,7 +34,9 @@ const pairAddress = "0x9999999999999999999999999999999999999999";
 
 function mockEthers() {
   return `
-    const state={added:false,chainId:56n};
+    const scenario=new URLSearchParams(location.search).get("scenario") || "success";
+    const state={added:false,approved:false,chainId:56n};
+    window.__mockState=state;
     const token="${tokenAddress}",router="${routerAddress}",factory="${factoryAddress}",wbnb="${wbnbAddress}",pair="${pairAddress}";
     const zero="0x0000000000000000000000000000000000000000";
     const amount=100000n*10n**18n;
@@ -60,16 +62,19 @@ function mockEthers() {
           if(this.address===token.toLowerCase()){
             this.name=async()=>"Sample Asset";this.symbol=async()=>"SAMP";this.decimals=async()=>18n;
             this.totalSupply=async()=>5000000n*10n**18n;this.balanceOf=async()=>window.__tokenBalance ?? amount;
-            this.allowance=async()=>amount;
+            this.allowance=async()=>state.approved?amount:0n;
+            this.approve=async()=>{state.approved=true;return {hash:"0x"+"cd".repeat(32),wait:async()=>({status:1})};};
+            this.approve.estimateGas=async()=>50000n;
           } else if(this.address===router.toLowerCase()){
             this.factory=async()=>factory;this.WETH=async()=>wbnb;
             const add=async()=>{state.added=true;return {hash:"0x"+"ab".repeat(32),wait:async()=>({status:1})};};
             add.estimateGas=async()=>300000n;this.addLiquidityETH=add;
           } else if(this.address===factory.toLowerCase()){
-            this.getPair=async()=>state.added?pair:zero;
+            this.getPair=async()=>state.added || (scenario==="pair-created-during-approval" && state.approved)?pair:zero;
           } else if(this.address===pair.toLowerCase()){
             this.token0=async()=>token;this.token1=async()=>wbnb;
-            this.getReserves=async()=>[amount,bnb,0];
+            this.getReserves=async()=>scenario==="pair-created-during-approval"
+              ? [amount*2n,bnb,0] : [amount,bnb,0];
             this.balanceOf=async()=>state.added?123456n:0n;
           }
         }
@@ -124,7 +129,22 @@ try {
   assert.match(await insufficient.locator("#status").textContent(),/SAMP/);
   assert.match(await insufficient.locator("#status").textContent(),/当前 0 SAMP/);
   await insufficient.close();
-  console.log("PancakeSwap V2 liquidity browser tests passed: generic token metadata, arbitrary wallet, dynamic insufficient-balance message, pair verification, LP balance verification, and transaction link.");
+
+  const poolRace=await browser.newPage();
+  await configure(poolRace,testWallet);
+  await poolRace.goto(base+"?scenario=pair-created-during-approval");
+  await poolRace.locator("#token-address").fill(tokenAddress);
+  await poolRace.locator("#token-amount").fill("100000");
+  await poolRace.locator("#quote-amount").fill("0.003327");
+  await poolRace.getByRole("button",{name:"连接 OKX 钱包"}).click();
+  await poolRace.locator("#create-pool-button").click();
+  await poolRace.waitForFunction(()=>document.querySelector("#status")?.dataset.kind==="error");
+  assert.match(await poolRace.locator("#status").textContent(),/交易对状态发生变化/);
+  const raceResult=await poolRace.evaluate(()=>window.__mockState?.added ?? false);
+  assert.equal(raceResult,false,"must not submit add-liquidity after a pair appears during approval");
+  await poolRace.close();
+
+  console.log("PancakeSwap V2 liquidity browser tests passed: generic token metadata, wallet connection, dynamic insufficient-balance message, approval, pair creation race rejection, pair verification, LP balance verification, and transaction link.");
 } finally {
   await browser.close();
   await new Promise(resolve=>server.close(resolve));
