@@ -122,7 +122,8 @@ try {
   const page = await browser.newPage();
   await setup(page);
   await page.getByRole("button", { name: "读取 V2 LP 余额" }).click();
-  await page.getByText("Sample Token（SAMP）").waitFor();
+  await page.locator("#token-metadata").waitFor();
+  assert.match(await page.locator("#token-metadata").textContent(), /Sample Token（SAMP）/);
   assert.equal(await page.locator("#withdraw-button").isDisabled(), false);
   assert.match(await page.locator("#position-details").textContent(), /钱包 LP 余额：1/);
   assert.match(await page.locator("#position-details").textContent(), /当前份额：10\.00%/);
