@@ -8,7 +8,7 @@ const root = process.cwd();
 const server = http.createServer(async (req, res) => {
   try {
     const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
-    const relative = pathname.replace(/^\\//, "");
+    const relative = pathname.replace(/^\//, "");
     const file = path.resolve(root, relative);
     if (!file.startsWith(path.resolve(root) + path.sep)) throw new Error("invalid path");
     const body = await readFile(file);
