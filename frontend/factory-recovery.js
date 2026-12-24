@@ -1,8 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const STORAGE_KEY = "DEX_LAUNCHPAD_MAINNET_CONFIG";
-  const EXPECTED_OWNER = "0x464f877774dcf08ae03bab059979519fc77d5491";
-  const EXPECTED_TREASURY = "0x5f225752674dc8e90460e36a2bfdb3a8c69ea563";
+  const HISTORICAL_DEFAULT_OWNER = "0x464f877774dcf08ae03bab059979519fc77d5491";
+  const HISTORICAL_DEFAULT_TREASURY = "0x5f225752674dc8e90460e36a2bfdb3a8c69ea563";
   const RPC = "https://bsc-dataseed.bnbchain.org";
   const EXPLORER = "https://bscscan.com";
   const ABI = [
@@ -71,9 +71,9 @@
         ["存在合约代码", code !== "0x", "bytecode 已部署"],
         ["Factory 版本", version === 2n, version.toString()],
         ["最大服务费上限", maxFee === 10n ** 18n, ethers.formatEther(maxFee) + " BNB"],
-        ["当前服务费", fee > 0n && fee <= maxFee, ethers.formatEther(fee) + " BNB"],
-        ["Owner 地址", ownerAddress.toLowerCase() === EXPECTED_OWNER.toLowerCase(), ownerAddress],
-        ["Treasury 地址", treasuryAddress.toLowerCase() === EXPECTED_TREASURY.toLowerCase(), treasuryAddress],
+        ["当前服务费不超过上限", fee <= maxFee, ethers.formatEther(fee) + " BNB"],
+        ["Owner 非零", ownerAddress.toLowerCase() !== ethers.ZeroAddress.toLowerCase(), ownerAddress],
+        ["Treasury 非零", treasuryAddress.toLowerCase() !== ethers.ZeroAddress.toLowerCase(), treasuryAddress],
         ["Owner 与 Treasury 不同", ownerAddress.toLowerCase() !== treasuryAddress.toLowerCase(), "地址不相同"]
       ];
       const failed = checks.filter(item => !item[1]);
@@ -83,7 +83,10 @@
         li.textContent = (passed ? "✓ " : "✕ ") + label + "：" + value;
         detail.append(li);
       }
-      $("verified-details").replaceChildren(detail);
+      const historicalNote = document.createElement("p");
+      historicalNote.className = "small muted";
+      historicalNote.textContent = "历史部署页面的默认 Owner：" + HISTORICAL_DEFAULT_OWNER + "；默认 Treasury：" + HISTORICAL_DEFAULT_TREASURY + "。旧版页面允许填写不同 Treasury，因此这两个默认值仅供比对，不作为硬性拒绝条件。";
+      $("verified-details").replaceChildren(detail, historicalNote);
       if (failed.length) {
         show($("verify-status"), "核验未通过（" + failed.length + " 项）。该地址不能作为当前官网 Factory 使用。\n失败项：" + failed.map(x => x[0]).join("、"), "bad");
         return;
