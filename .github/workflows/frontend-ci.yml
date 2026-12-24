@@ -29,6 +29,7 @@ jobs:
         run: |
           test -f frontend/index.html
           test -f frontend/home.js
+          test -f frontend/home.test.mjs
           test -f frontend/home.css
           test -f frontend/create-token.html
           test -f frontend/create-token.css
@@ -58,9 +59,12 @@ jobs:
           node --input-type=module --check < frontend/manage-liquidity.js
           node --input-type=module --check < frontend/manage-v2-liquidity.js
           node --check frontend/config.js
+          node --check frontend/theme.js
+          node --check frontend/home.js
           node frontend/v4-math.test.mjs
           node frontend/manage-liquidity-utils.test.mjs
           node frontend/theme.test.mjs
+          node frontend/home.test.mjs
 
       - name: Validate HTML links and page structure
         run: |
