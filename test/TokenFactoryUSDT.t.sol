@@ -16,6 +16,10 @@ contract MockBscUSDT is ERC20 {
     function mint(address to, uint256 amount) external {
         _mint(to, amount);
     }
+
+    function burn(address from, uint256 amount) external {
+        _burn(from, amount);
+    }
 }
 
 contract MockSixDecimalUSDT is ERC20 {
@@ -75,9 +79,7 @@ contract TokenFactoryUSDTTest is Test {
     }
 
     function testRejectsInsufficientBalance() public {
-        usdt.mint(creator, 0);
-        vm.prank(creator);
-        usdt.approve(address(factory), 0);
+        usdt.burn(creator, 100 ether);
         vm.prank(creator);
         vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.InsufficientPaymentBalance.selector, fee, 0));
         factory.createToken("Example", "EXT", 100, 18, fee);
@@ -92,9 +94,9 @@ contract TokenFactoryUSDTTest is Test {
     }
 
     function testRejectsFeeIncreaseAboveUserMaximum() public {
-        factory.setCreationFee(2 ether);
+        factory.setCreationFee(3 ether);
         vm.prank(creator);
-        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, 2 ether, fee));
+        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, 3 ether, fee));
         factory.createToken("Example", "EXT", 100, 18, fee);
         assertEq(usdt.balanceOf(creator), 100 ether);
     }
