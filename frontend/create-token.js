@@ -120,6 +120,11 @@ async function validateFactory() {
   }
   return { address, treasury: confirmedTreasury };
 }
+function rebindContractsToCurrentSigner() {
+  const address = configuredFactoryAddress();
+  factory = new ethers.Contract(address, FACTORY_ABI, signer);
+  paymentToken = new ethers.Contract(cfg.usdtAddress, ERC20_ABI, signer);
+}
 function validateForm() {
   const name = $("token-name").value.trim();
   const symbol = $("token-symbol").value.trim();
@@ -208,6 +213,7 @@ async function createToken(event) {
 
     await ensureBsc();
     await assertWalletUnchanged();
+    rebindContractsToCurrentSigner();
     assertFormUnchanged();
     const currentFee = await factory.creationFee();
     if (currentFee <= 0n) throw new Error("Factory 当前服务费配置无效");
@@ -254,6 +260,7 @@ async function createToken(event) {
     // after it closes, not only before displaying it.
     await ensureBsc();
     await assertWalletUnchanged();
+    rebindContractsToCurrentSigner();
     assertFormUnchanged();
     const [postConfirmFee, postConfirmTreasury, postConfirmBalance, postConfirmAllowance] =
       await Promise.all([
