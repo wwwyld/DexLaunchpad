@@ -1,7 +1,8 @@
 (() => {
   const config = window.DEX_LAUNCHPAD_CONFIG || {};
   const address = typeof config.factoryAddress === "string" ? config.factoryAddress.trim() : "";
-  const isConfigured = /^0x[0-9a-fA-F]{40}$/.test(address) &&
+  const isConfigured = config.chainId === 56 && config.factoryVersion === 2 &&
+    /^0x[0-9a-fA-F]{40}$/.test(address) &&
     !/^0x0{40}$/i.test(address);
 
   const copy = isConfigured
