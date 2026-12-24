@@ -64,6 +64,7 @@ jobs:
           node frontend/manage-liquidity-utils.test.mjs
           node frontend/theme.test.mjs
           node frontend/home.test.mjs
+          node frontend/factory-owner-guard.test.mjs
 
       - name: Validate HTML links and page structure
         run: |
