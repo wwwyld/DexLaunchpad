@@ -28,6 +28,7 @@ jobs:
       - name: Validate required pages and assets
         run: |
           test -f frontend/index.html
+          test -f frontend/home.js
           test -f frontend/home.css
           test -f frontend/create-token.html
           test -f frontend/create-token.css
