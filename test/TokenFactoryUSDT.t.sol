@@ -31,7 +31,7 @@ contract TokenFactoryUSDTTest is Test {
     MockBscUSDT internal usdt;
     address internal treasury = address(0xBEEF);
     address internal creator = address(0xCAFE);
-    uint256 internal fee = 5 ether;
+    uint256 internal fee = 2 ether;
 
     function setUp() public {
         usdt = new MockBscUSDT();
@@ -41,10 +41,10 @@ contract TokenFactoryUSDTTest is Test {
         usdt.approve(address(factory), type(uint256).max);
     }
 
-    function testFactoryUses18DecimalPaymentTokenAndFiveDollarFee() public view {
+    function testFactoryUses18DecimalPaymentTokenAndTwoDollarFee() public view {
         assertEq(factory.FACTORY_VERSION(), 1);
         assertEq(factory.paymentTokenDecimals(), 18);
-        assertEq(factory.creationFee(), 5 ether);
+        assertEq(factory.creationFee(), 2 ether);
         assertEq(address(factory.paymentToken()), address(usdt));
     }
 
@@ -57,8 +57,8 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(token.symbol(), "EXT");
         assertEq(token.totalSupply(), 1_000_000 ether);
         assertEq(token.balanceOf(creator), 1_000_000 ether);
-        assertEq(usdt.balanceOf(creator), 95 ether);
-        assertEq(usdt.balanceOf(treasury), 5 ether);
+        assertEq(usdt.balanceOf(creator), 98 ether);
+        assertEq(usdt.balanceOf(treasury), 2 ether);
         assertTrue(factory.isLaunchToken(tokenAddress));
         assertEq(factory.tokenCount(), 1);
         assertEq(factory.tokenAt(0), tokenAddress);
