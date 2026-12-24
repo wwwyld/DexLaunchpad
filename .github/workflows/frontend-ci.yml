@@ -41,6 +41,7 @@ jobs:
           test -f frontend/manage-liquidity.js
           test -f frontend/manage-v2-liquidity.html
           test -f frontend/manage-v2-liquidity.js
+          test -f frontend/manage-v2-liquidity.browser.test.mjs
           test -f frontend/v4-math.mjs
           test -f frontend/manage-liquidity-utils.mjs
           test -f frontend/config.js
@@ -122,3 +123,4 @@ jobs:
         run: |
           node frontend/create-liquidity.browser.test.mjs
           node frontend/manage-liquidity.browser.test.mjs
+          node frontend/manage-v2-liquidity.browser.test.mjs
