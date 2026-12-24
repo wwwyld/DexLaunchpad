@@ -32,7 +32,7 @@ Use a dedicated deployment key and independently governed owner/treasury wallets
 Set:
 - `OWNER`: factory owner address (multisig recommended).
 - `TREASURY`: fee receiving address; must differ from owner.
-- `CREATION_FEE_WEI`: default `2000000000000000000` (5 BSC USDT).
+- `CREATION_FEE_WEI`: default `2000000000000000000` (2 BSC USDT).
 - `DEPLOYER_PRIVATE_KEY`: deployment key, stored only in a local untracked environment.
 - `BSC_RPC_URL`: trusted BNB Smart Chain mainnet RPC.
 
