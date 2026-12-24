@@ -126,6 +126,7 @@ async function withdraw() {
     if(!signer) await connect();
     await ensureBsc();
     let fresh=await readPosition();
+    const selectedTokenAddress=fresh.tokenAddress;
     const percent=Number($("withdraw-percent").value);
     if(!Number.isInteger(percent)||percent<1||percent>100) throw new Error("撤出比例必须在 1% 到 100% 之间");
     const lpAmount=fresh.lpBalance*BigInt(percent)/100n;
@@ -148,6 +149,10 @@ async function withdraw() {
       const approveTx=await pair.approve(ROUTER_ADDRESS,lpAmount);
       const approveReceipt=await approveTx.wait();
       if(!approveReceipt||approveReceipt.status!==1) throw new Error("LP 授权交易失败");
+      // Do not let an editable token field switch the target while approval is pending.
+      if(validAddress($("token-address").value.trim(),"代币合约")!==selectedTokenAddress) {
+        throw new Error("授权期间代币地址发生变化，请重新读取 LP 后再撤出");
+      }
       // Approval may take time; refresh reserves and LP balance before calculating the actual withdrawal.
       fresh=await readPosition();
       if(fresh.lpBalance<lpAmount) throw new Error("授权期间 LP 余额发生变化，请重新读取后再撤出");
