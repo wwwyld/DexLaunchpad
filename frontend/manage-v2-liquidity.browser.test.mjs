@@ -131,11 +131,24 @@ async function setup(page, scenario = "success") {
   await page.route("https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm", route =>
     route.fulfill({ status: 200, contentType: "text/javascript", body: mock }));
   await page.addInitScript(({ walletAddress, testScenario }) => {
+    const changedWallet = "0xf5490000000000000000000000000000000090dd";
     window.ethereum = {
-      request: async ({ method }) => method === "eth_requestAccounts" ? [walletAddress] : null,
+      request: async ({ method }) => {
+        if (method === "eth_requestAccounts") return [walletAddress];
+        if (method === "eth_accounts") {
+          return testScenario === "account-change-during-confirm" &&
+            window.__v2Mock?.confirmationPassed ? [changedWallet] : [walletAddress];
+        }
+        if (method === "eth_chainId") {
+          return testScenario === "chain-change-during-confirm" &&
+            window.__v2Mock?.confirmationPassed ? "0x61" : "0x38";
+        }
+        return null;
+      },
       on: () => {}
     };
     window.confirm = () => {
+      if (window.__v2Mock) window.__v2Mock.confirmationPassed = true;
       if (testScenario === "pool-shift-during-confirm" && window.__v2Mock) {
         window.__v2Mock.reserveToken *= 2n;
         window.__v2Mock.reserveWbnb *= 2n;
@@ -241,6 +254,26 @@ try {
   assert.ok(confirmShifted.reserveReads >= 4,
     "final confirmation path must perform an additional Pair reserve read");
   await confirmShift.close();
+
+  const accountChanged = await browser.newPage();
+  await setup(accountChanged, "account-change-during-confirm");
+  await accountChanged.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await accountChanged.locator("#withdraw-percent").selectOption("50");
+  await accountChanged.getByRole("button", { name: "授权并撤出流动性" }).click();
+  await accountChanged.getByText(/最终确认期间钱包账户发生变化/).waitFor();
+  assert.equal(await accountChanged.evaluate(() => window.__v2Mock.calls.length), 0,
+    "account changes during final confirmation must block withdrawal");
+  await accountChanged.close();
+
+  const chainChanged = await browser.newPage();
+  await setup(chainChanged, "chain-change-during-confirm");
+  await chainChanged.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await chainChanged.locator("#withdraw-percent").selectOption("50");
+  await chainChanged.getByRole("button", { name: "授权并撤出流动性" }).click();
+  await chainChanged.getByText(/最终确认期间钱包网络发生变化/).waitFor();
+  assert.equal(await chainChanged.evaluate(() => window.__v2Mock.calls.length), 0,
+    "chain changes during final confirmation must block withdrawal");
+  await chainChanged.close();
 
   const changedToken = await browser.newPage();
   await setup(changedToken, "token-change-during-approval");
