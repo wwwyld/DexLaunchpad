@@ -38,6 +38,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     error InsufficientPaymentAllowance(uint256 required, uint256 available);
     error IncorrectPaymentReceived(uint256 expected, uint256 received);
     error TreasuryCannotCreate();
+    error TreasuryChanged(address currentTreasury, address expectedTreasury);
     error InvalidTokenParameters();
 
     event TokenCreated(
@@ -78,7 +79,8 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
         string calldata symbol_,
         uint256 wholeTokenSupply_,
         uint8 decimals_,
-        uint256 maxFee
+        uint256 maxFee,
+        address expectedTreasury
     ) external nonReentrant returns (address token) {
         if (
             bytes(name_).length == 0 || bytes(name_).length > 64 || bytes(symbol_).length == 0
@@ -87,6 +89,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
             revert InvalidTokenParameters();
         }
         if (msg.sender == treasury) revert TreasuryCannotCreate();
+        if (treasury != expectedTreasury) revert TreasuryChanged(treasury, expectedTreasury);
         if (creationFee > maxFee) revert FeeExceedsMax(creationFee, maxFee);
 
         uint256 balance = paymentToken.balanceOf(msg.sender);
