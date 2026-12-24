@@ -143,6 +143,11 @@ async function createToken(event) {
     let allowance = await usdt.allowance(account, info.address);
     if (allowance < info.fee) {
       status("请在钱包中确认 2 USDT 授权…", "pending");
+      // Some USDT implementations require resetting a non-zero allowance first.
+      if (allowance > 0n) {
+        const resetTx = await usdt.approve(info.address, 0n);
+        await resetTx.wait();
+      }
       const approveTx = await usdt.approve(info.address, info.fee);
       await approveTx.wait();
       allowance = await usdt.allowance(account, info.address);
