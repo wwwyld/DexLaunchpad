@@ -16,11 +16,11 @@ function render(config) {
   vm.runInNewContext(source, context);
   return Object.fromEntries(selectors.map((selector) => [selector, nodes[selector][0].textContent]));
 }
-const disabled = render({ chainId: 56, factoryVersion: 2, factoryAddress: "0x0000000000000000000000000000000000000000" });
+const disabled = render({ chainId: 56, factoryVersion: 1, factoryAddress: "0x0000000000000000000000000000000000000000" });
 assert.equal(disabled["[data-launch-title]"], "发币服务暂未开放");
 assert.equal(disabled["[data-launch-badge]"], "暂未开放");
 const configured = render({ chainId: 56, factoryVersion: 2, factoryAddress: "0x1234567890123456789012345678901234567890" });
-assert.equal(configured["[data-launch-title]"], "Factory 地址已配置，等待钱包核验");
+assert.equal(configured["[data-launch-title]"], "USDT Factory 地址已配置，等待钱包核验");
 assert.equal(configured["[data-launch-badge]"], "地址已配置 · 待链上核验");
 const wrongNetwork = render({ chainId: 97, factoryVersion: 2, factoryAddress: "0x1234567890123456789012345678901234567890" });
 assert.equal(wrongNetwork["[data-launch-title]"], "发币服务暂未开放");
