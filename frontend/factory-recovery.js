@@ -69,7 +69,7 @@
       const checks = [
         ["BNB Chain 主网 Chain ID", network.chainId === 56n, "56"],
         ["Factory 合约代码", code !== "0x", "已部署"],
-        ["Factory 版本", version === 1n, version.toString()],
+        ["Factory 版本", version === 2n, version.toString()],
         ["支付代币地址", tokenAddress.toLowerCase() === BSC_USDT.toLowerCase(), tokenAddress],
         ["支付代币符号", symbol === "USDT", symbol],
         ["支付代币小数位", decimals === 18n && paymentDecimals === 18n, decimals.toString()],
@@ -94,7 +94,7 @@
         show($("verify-status"), "核验未通过（" + failed.length + " 项）： " + failed.map(x => x[0]).join("、"), "bad");
         return;
       }
-      verifiedConfig = `// BNB Smart Chain mainnet · verified dual-payment Factory V1
+      verifiedConfig = `// BNB Smart Chain mainnet · verified dual-payment Factory V2
 window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   chainId: 56,
   chainHex: "0x38",
@@ -105,7 +105,7 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   usdtFeeAmount: "2",
   bnbFeeAmount: "0.00431",
   feeTokenAddress: "${BSC_USDT}",
-  factoryVersion: 1,
+  factoryVersion: 2,
   factoryAddress: "${address}"
 });`;
       $("config-output").textContent = verifiedConfig;
