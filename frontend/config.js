@@ -7,8 +7,9 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   chainName: "BNB Smart Chain",
   rpcUrl: "https://bsc-dataseed.bnbchain.org",
   explorerUrl: "https://bscscan.com",
-  feeAsset: "USDT",
-  feeAmount: "2",
+  feeAssets: ["USDT", "BNB"],
+  usdtFeeAmount: "2",
+  bnbFeeAmount: "0.00431",
   feeTokenAddress: "0x55d398326f99059ff775485246999027b3197955",
   factoryVersion: 1,
   factoryAddress: ZERO_ADDRESS
