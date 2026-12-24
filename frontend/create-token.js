@@ -145,6 +145,26 @@ async function createToken(event) {
       await ensureBsc();
     }
     const values = validateForm();
+    const creatorAccount = account;
+    const assertFormUnchanged = () => {
+      if (
+        $("token-name").value.trim() !== values.name ||
+        $("token-symbol").value.trim() !== values.symbol ||
+        $("token-supply").value.trim() !== values.supply.toString() ||
+        Number($("token-decimals").value) !== values.decimals
+      ) {
+        throw new Error("等待 USDT 授权期间，代币参数发生变化；已取消发币，请重新确认");
+      }
+    };
+    const assertWalletUnchanged = async () => {
+      const [activeNetwork, activeAccount] = await Promise.all([
+        provider.getNetwork(), signer.getAddress()
+      ]);
+      if (activeNetwork.chainId !== 56n || ethers.getAddress(activeAccount) !== creatorAccount ||
+          account !== creatorAccount) {
+        throw new Error("等待授权期间钱包网络或账户发生变化；已取消发币，请重新连接并确认");
+      }
+    };
     const factoryAddress = await validateFactory();
     const fee = await factory.creationFee();
     if (fee <= 0n) throw new Error("Factory 当前服务费配置无效");
@@ -174,12 +194,25 @@ async function createToken(event) {
     }
 
     await ensureBsc();
+    await assertWalletUnchanged();
+    assertFormUnchanged();
     const currentFee = await factory.creationFee();
+    if (currentFee <= 0n) throw new Error("Factory 当前服务费配置无效");
     if (currentFee > fee) throw new Error("平台服务费刚刚上调，已取消交易；请刷新后重新确认");
+    const [latestBalance, latestAllowance] = await Promise.all([
+      paymentToken.balanceOf(creatorAccount),
+      paymentToken.allowance(creatorAccount, factoryAddress)
+    ]);
+    if (latestBalance < currentFee) throw new Error("USDT 余额在授权期间发生变化，当前余额不足");
+    if (latestAllowance < currentFee) throw new Error("USDT 授权额度不足，请重新授权后再试");
+    await assertWalletUnchanged();
+    assertFormUnchanged();
     status("请在钱包弹窗核对：向平台金库支付 " +
       ethers.formatUnits(currentFee, cfg.usdtDecimals) +
       " USDT，并在同一笔交易中创建代币。", "pending");
 
+    await assertWalletUnchanged();
+    assertFormUnchanged();
     const tx = await factory.createToken(
       values.name, values.symbol, values.supply, values.decimals, fee
     );
