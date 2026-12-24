@@ -35,8 +35,9 @@ const mock = String.raw`
   const scenario = new URLSearchParams(location.search).get("scenario") || "success";
   const state = { lp: scenario === "no-lp" ? 0n : 1000000000000000000n,
     reserveToken: 1000000000000000000000n, reserveWbnb: 1000000000000000000n,
-    allowance: 0n, approved: 0n, removed: null, tokenBalance: 0n,
-    nativeBalance: 1000000000000000000n, calls: [] };
+    allowance: scenario === "preapproved-pool-shift" ? 1000000000000000000n : 0n,
+    approved: 0n, removed: null, tokenBalance: 0n,
+    nativeBalance: 1000000000000000000n, calls: [], reserveReads: 0 };
   globalThis.__v2Mock = state;
   const format = (value, decimals) => {
     const n = BigInt(value), d = 10n ** BigInt(decimals);
@@ -85,7 +86,13 @@ const mock = String.raw`
         if (address === pairAddress) {
           this.token0 = async () => token;
           this.token1 = async () => wbnb;
-          this.getReserves = async () => [state.reserveToken, state.reserveWbnb, 0];
+          this.getReserves = async () => {
+            state.reserveReads++;
+            if (scenario === "preapproved-pool-shift" && state.reserveReads >= 3) {
+              return [state.reserveToken * 2n, state.reserveWbnb * 2n, 0];
+            }
+            return [state.reserveToken, state.reserveWbnb, 0];
+          };
           this.totalSupply = async () => 10000000000000000000n;
           this.balanceOf = async () => state.lp;
           this.allowance = async () => state.allowance;
@@ -178,6 +185,29 @@ try {
   assert.equal(shifted.args[3], "99500000000000000",
     "minimum BNB amount must use fresh reserves and the exact selected LP amount after approval");
   await shiftedPool.close();
+
+  // Existing LP allowance must not bypass the final reserve refresh.
+  const preapprovedShift = await browser.newPage();
+  await setup(preapprovedShift, "preapproved-pool-shift");
+  await preapprovedShift.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await preapprovedShift.locator("#withdraw-percent").selectOption("50");
+  await preapprovedShift.getByRole("button", { name: "授权并撤出流动性" }).click();
+  await preapprovedShift.getByText(/撤出成功/).waitFor();
+  const preapproved = await preapprovedShift.evaluate(() => ({
+    approved: window.__v2Mock.approved.toString(),
+    args: window.__v2Mock.calls[0],
+    reserveReads: window.__v2Mock.reserveReads
+  }));
+  assert.equal(preapproved.approved, "0",
+    "an existing allowance should not trigger another approval transaction");
+  assert.equal(preapproved.args[1], "500000000000000000");
+  assert.equal(preapproved.args[2], "99500000000000000000",
+    "existing allowance path must refresh reserves and calculate minToken from latest reserves");
+  assert.equal(preapproved.args[3], "99500000000000000",
+    "existing allowance path must refresh reserves and calculate minBnb from latest reserves");
+  assert.ok(preapproved.reserveReads >= 3,
+    "withdrawal must read reserves again immediately before submitting even with existing allowance");
+  await preapprovedShift.close();
 
   const changedToken = await browser.newPage();
   await setup(changedToken, "token-change-during-approval");
