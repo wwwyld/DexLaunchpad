@@ -6,6 +6,7 @@
   const ABI = [
     "function FACTORY_VERSION() view returns(uint256)",
     "function MAX_CREATION_FEE() view returns(uint256)",
+    "function BNB_CREATION_FEE() view returns(uint256)",
     "function creationFee() view returns(uint256)",
     "function paymentToken() view returns(address)",
     "function paymentTokenDecimals() view returns(uint8)",
@@ -42,8 +43,8 @@
       const code = await provider.getCode(address);
       if (code === "0x") throw new Error("该地址没有合约代码。");
       const factory = new ethers.Contract(address, ABI, provider);
-      const [version, maxFee, fee, paymentToken, paymentDecimals, owner, treasury] = await Promise.all([
-        factory.FACTORY_VERSION(), factory.MAX_CREATION_FEE(), factory.creationFee(),
+      const [version, maxFee, fee, bnbFee, paymentToken, paymentDecimals, owner, treasury] = await Promise.all([
+        factory.FACTORY_VERSION(), factory.MAX_CREATION_FEE(), factory.creationFee(), factory.BNB_CREATION_FEE(),
         factory.paymentToken(), factory.paymentTokenDecimals(), factory.owner(), factory.treasury()
       ]);
       const tokenAddress = ethers.getAddress(paymentToken);
@@ -73,7 +74,8 @@
         ["支付代币符号", symbol === "USDT", symbol],
         ["支付代币小数位", decimals === 18n && paymentDecimals === 18n, decimals.toString()],
         ["最大服务费", maxFee === 2n * 10n ** 18n, ethers.formatUnits(maxFee, 18) + " USDT"],
-        ["当前服务费", fee === 2n * 10n ** 18n, ethers.formatUnits(fee, 18) + " USDT"],
+        ["当前 USDT 服务费", fee === 2n * 10n ** 18n, ethers.formatUnits(fee, 18) + " USDT"],
+        ["固定 BNB 服务费", bnbFee === ethers.parseEther("0.00431"), ethers.formatEther(bnbFee) + " BNB"],
         ["Owner 非零", ownerAddress !== ethers.ZeroAddress, ownerAddress],
         ["Owner 为 Safe 多签且阈值至少 2", safeCompatible,
           safeCompatible ? safeThreshold.toString() + " / " + safeOwnerCount + " owners" : "多签核验失败"],
@@ -99,8 +101,9 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   chainName: "BNB Smart Chain",
   rpcUrl: "${RPC}",
   explorerUrl: "${EXPLORER}",
-  feeAsset: "USDT",
-  feeAmount: "2",
+  feeAssets: ["USDT", "BNB"],
+  usdtFeeAmount: "2",
+  bnbFeeAmount: "0.00431",
   feeTokenAddress: "${BSC_USDT}",
   factoryVersion: 1,
   factoryAddress: "${address}"
