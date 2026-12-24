@@ -7,7 +7,7 @@ A BNB Smart Chain token launchpad. The current client milestone focuses on trans
 - Network: BNB Smart Chain mainnet, chain ID 56.
 - Payment asset: BEP-20 Binance-Peg USDT at `0x55d398326f99059fF775485246999027B3197955`.
 - Payment-token decimals: 18 on this BSC contract. One USDT is `1000000000000000000` base units.
-- Service fee: 5 USDT by default; the owner can update it on-chain within the factory cap.
+- Service fee: 5 USDT by default; the owner may lower it, but the on-chain maximum is fixed at 5 USDT.
 - BNB Gas: paid separately by the customer.
 - First use requires an ERC-20 approval transaction. Approval does not transfer USDT.
 - The subsequent factory call transfers the exact current fee to Treasury and deploys the fixed-supply token in the same transaction. If token deployment fails, the entire transaction including the USDT transfer reverts.
