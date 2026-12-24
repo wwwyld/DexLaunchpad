@@ -8,13 +8,20 @@ import {LaunchToken} from "../src/token/LaunchToken.sol";
 
 contract MockBscUSDT is ERC20 {
     constructor() ERC20("Tether USD", "USDT") {}
-    function decimals() public pure override returns (uint8) { return 18; }
-    function mint(address to, uint256 amount) external { _mint(to, amount); }
+    function decimals() public pure override returns (uint8) {
+        return 18;
+    }
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
 }
 
 contract MockSixDecimalUSDT is ERC20 {
     constructor() ERC20("Tether USD", "USDT") {}
-    function decimals() public pure override returns (uint8) { return 6; }
+    function decimals() public pure override returns (uint8) {
+        return 6;
+    }
 }
 
 contract TokenFactoryUSDTTest is Test {
