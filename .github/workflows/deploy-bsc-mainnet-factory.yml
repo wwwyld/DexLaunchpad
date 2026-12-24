@@ -57,11 +57,16 @@ jobs:
         with:
           version: stable
 
-      - name: Verify RPC is BNB Chain mainnet
+      - name: Verify RPC and wallet types before deployment
         run: |
           set -euo pipefail
           CHAIN_ID="$(cast chain-id --rpc-url "$BSC_MAINNET_RPC_URL")"
           test "$CHAIN_ID" = "56" || { echo "::error::RPC is not BNB Chain mainnet"; exit 1; }
+          [[ "${OWNER,,}" != "0x0000000000000000000000000000000000000000" ]] || { echo "::error::OWNER cannot be zero address"; exit 1; }
+          [[ "${TREASURY,,}" != "0x0000000000000000000000000000000000000000" ]] || { echo "::error::TREASURY cannot be zero address"; exit 1; }
+          OWNER_CODE="$(cast code "$OWNER" --rpc-url "$BSC_MAINNET_RPC_URL")"
+          [[ "$OWNER_CODE" == "0x" || "$OWNER_CODE" == "0x0" ]] || { echo "::error::OWNER must be a regular EOA wallet, contract wallets and Safe are not accepted"; exit 1; }
+          echo "Owner is an EOA; Treasury is a separate receiving address."
 
       - name: Install Solidity dependencies
         run: |
