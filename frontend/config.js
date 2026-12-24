@@ -1,4 +1,4 @@
-// BNB Smart Chain mainnet configuration for the fixed 2 USDT launch fee.
+// BNB Smart Chain mainnet configuration for fixed USDT and native BNB launch fees.
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
