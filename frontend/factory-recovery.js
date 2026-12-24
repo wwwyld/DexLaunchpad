@@ -50,7 +50,8 @@
       const [symbol, decimals] = await Promise.all([token.symbol(), token.decimals()]);
       const ownerAddress = ethers.getAddress(owner);
       const treasuryAddress = ethers.getAddress(treasury);
-      const ownerIsEoa = await provider.getCode(ownerAddress) === "0x";
+      const ownerCode = await provider.getCode(ownerAddress);
+      const ownerIsEoa = ownerCode === "0x" || /^0xef0100[0-9a-f]{40}$/i.test(ownerCode);
       const checks = [
         ["BNB Chain 主网 Chain ID", network.chainId === 56n, "56"],
         ["Factory 合约代码", code !== "0x", "已部署"],
@@ -62,7 +63,7 @@
         ["当前 USDT 服务费", fee === 2n * 10n ** 18n, ethers.formatUnits(fee, 18) + " USDT"],
         ["固定 BNB 服务费", bnbFee === ethers.parseEther("0.00431"), ethers.formatEther(bnbFee) + " BNB"],
         ["Owner 非零", ownerAddress !== ethers.ZeroAddress, ownerAddress],
-        ["Owner 为普通钱包（EOA）", ownerIsEoa, ownerIsEoa ? "EOA" : "检测到合约钱包"],
+        ["Owner 为普通钱包（EOA / EIP-7702）", ownerIsEoa, ownerCode === "0x" ? "EOA" : ownerIsEoa ? "EIP-7702 delegated EOA" : "检测到合约钱包"],
         ["Treasury 非零", treasuryAddress !== ethers.ZeroAddress, treasuryAddress],
         ["Owner 与 Treasury 不同", ownerAddress !== treasuryAddress, "地址不相同"]
       ];
