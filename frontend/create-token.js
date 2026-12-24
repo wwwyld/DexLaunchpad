@@ -59,7 +59,7 @@ async function ensureBsc() {
 }
 function configuredFactory() {
   if (!ethers.isAddress(cfg.factoryAddress || "") || cfg.factoryAddress === ZERO) {
-    throw new Error("新版 USDT Factory 尚未部署并配置，当前不会发起收费交易");
+    throw new Error("新版双币支付 Factory 尚未部署并配置，当前不会发起收费交易");
   }
   return ethers.getAddress(cfg.factoryAddress);
 }
@@ -71,7 +71,7 @@ async function validateFactory() {
     factory.FACTORY_VERSION(), factory.MAX_CREATION_FEE(), factory.creationFee(), factory.BNB_CREATION_FEE(),
     factory.paymentToken(), factory.treasury(), factory.owner()
   ]);
-  if (version !== 1n) throw new Error("Factory 版本不匹配");
+  if (version !== 2n) throw new Error("Factory 版本不匹配");
   if (maxFee !== ethers.parseUnits("2", 18) || fee !== maxFee) {
     throw new Error("Factory 收费不是固定 2 USDT，已阻止交易");
   }
@@ -235,5 +235,5 @@ try {
   wallet.on?.("chainChanged", () => location.reload());
 } catch {}
 if (!cfg.factoryAddress || cfg.factoryAddress === ZERO) {
-  status("新版 USDT Factory 尚未部署，当前不会发起收费交易。", "pending");
+  status("新版双币支付 Factory 尚未部署，当前不会发起收费交易。", "pending");
 }
