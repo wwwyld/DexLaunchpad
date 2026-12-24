@@ -10,9 +10,9 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {LaunchToken} from "../token/LaunchToken.sol";
 
 /// @title TokenFactoryUSDT
-/// @notice Creates fixed-supply tokens and charges an exact BEP-20 payment in BSC USDT.
+/// @notice Creates fixed-supply tokens and charges either exact BSC USDT or fixed native BNB.
 /// @dev The BSC payment token is immutable. Fee collection and token deployment are atomic:
-///      if token deployment fails, the USDT transfer is reverted with the whole transaction.
+///      if token deployment fails, the selected fee transfer is reverted with the whole transaction.
 contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -46,6 +46,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     error IncorrectNativeFee(uint256 expected, uint256 received);
     error NativeFeeTransferFailed();
 
+    /// @dev paymentToken is address(0) when the service fee was paid in native BNB.
     event TokenCreated(
         address indexed token, address indexed creator, address indexed paymentToken, uint256 creationFee
     );
