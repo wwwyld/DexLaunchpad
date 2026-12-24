@@ -37,7 +37,8 @@ const mock = String.raw`
     reserveToken: 1000000000000000000000n, reserveWbnb: 1000000000000000000n,
     allowance: scenario === "preapproved-pool-shift" ? 1000000000000000000n : 0n,
     approved: 0n, removed: null, tokenBalance: 0n,
-    nativeBalance: 1000000000000000000n, calls: [], reserveReads: 0 };
+    nativeBalance: 1000000000000000000n, calls: [], reserveReads: 0,
+    waitStarted: false, releaseWait: null };
   globalThis.__v2Mock = state;
   const format = (value, decimals) => {
     const n = BigInt(value), d = 10n ** BigInt(decimals);
@@ -79,7 +80,13 @@ const mock = String.raw`
             state.tokenBalance += 50000000000000000000n;
             state.nativeBalance += 50000000000000000n;
             return { hash: "0x" + "a".repeat(64), gasPrice: 1000000000n,
-              wait: async () => ({ status: 1, gasUsed: 0n, gasPrice: 1000000000n }) };
+              wait: async () => {
+                if (scenario === "delayed-withdraw") {
+                  state.waitStarted = true;
+                  await new Promise(resolve => { state.releaseWait = resolve; });
+                }
+                return { status: 1, gasUsed: 0n, gasPrice: 1000000000n };
+              } };
           };
           this.removeLiquidityETH.estimateGas = async () => 180000n;
         }
@@ -219,6 +226,25 @@ try {
   assert.equal(await changedToken.locator("#withdraw-button").isDisabled(), true);
   await changedToken.close();
 
+  const delayed = await browser.newPage();
+  await setup(delayed, "delayed-withdraw");
+  await delayed.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  const delayedClick = delayed.getByRole("button", { name: "授权并撤出流动性" }).click();
+  await delayed.waitForFunction(() => window.__v2Mock.waitStarted);
+  assert.equal(await delayed.locator("#token-address").isDisabled(), true,
+    "token input must be locked while withdrawal is pending");
+  assert.equal(await delayed.locator("#withdraw-percent").isDisabled(), true,
+    "withdraw percentage must be locked while withdrawal is pending");
+  assert.equal(await delayed.locator("#load-button").isDisabled(), true,
+    "position reload must be locked while withdrawal is pending");
+  assert.equal(await delayed.locator("#withdraw-button").isDisabled(), true,
+    "withdraw button must remain disabled to prevent duplicate submissions");
+  await delayed.evaluate(() => window.__v2Mock.releaseWait?.());
+  await delayedClick;
+  await delayed.getByText(/撤出成功/).waitFor();
+  assert.equal(await delayed.locator("#token-address").isDisabled(), false);
+  await delayed.close();
+
   const noLp = await browser.newPage();
   await setup(noLp, "no-lp");
   await noLp.getByRole("button", { name: "读取 V2 LP 余额" }).click();
@@ -239,7 +265,7 @@ try {
   await wrongChain.getByText(/请切换到 BNB Smart Chain 主网/).waitFor();
   assert.equal(await wrongChain.locator("#withdraw-button").isDisabled(), true);
   await wrongChain.close();
-  console.log("V2 LP browser tests passed: wallet, pair lookup, LP balance/share, approval, exact withdrawal bounds, reserve changes during approval, partial withdrawal, recipient, stale-position invalidation, no-LP, no-pair, wrong-chain.");
+  console.log("V2 LP browser tests passed: wallet, pair lookup, LP balance/share, approval, exact withdrawal bounds, reserve changes, partial withdrawal, recipient, stale-position invalidation, withdrawal control lock, no-LP, no-pair, wrong-chain.");
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));
