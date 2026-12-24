@@ -47,6 +47,9 @@ try {
     };
   });
   await page.goto("http://127.0.0.1:" + server.address().port + "/frontend/create-token.html");
+  assert.equal(await page.locator("#fee-method option").count(), 2);
+  assert.equal(await page.locator("#fee-method option[value=\"USDT\"]").textContent(), "USDT · 2 USDT");
+  assert.match(await page.locator("#fee-method option[value=\"BNB\"]").textContent(), /0\.00431 BNB/);
   assert.equal(await page.locator("#create-button").isDisabled(), true);
   await page.locator("#connect-button").click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("尚未部署并配置"));
