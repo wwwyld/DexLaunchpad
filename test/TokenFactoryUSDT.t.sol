@@ -266,6 +266,26 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.tokenCount(), 0);
     }
 
+    function testRejectsBnbPaymentAfterTreasuryChanges() public {
+        address confirmedTreasury = treasury;
+        address changedTreasury = address(0xABCD);
+        factory.setTreasury(payable(changedTreasury));
+        uint256 bnbFee = factory.BNB_CREATION_FEE();
+        vm.deal(creator, 1 ether);
+        uint256 creatorBefore = creator.balance;
+
+        vm.prank(creator);
+        vm.expectRevert(
+            abi.encodeWithSelector(TokenFactoryUSDT.TreasuryChanged.selector, changedTreasury, confirmedTreasury)
+        );
+        factory.createTokenWithBNB{value: bnbFee}("BNB Token", "BNBT", 1_000, 18, confirmedTreasury);
+
+        assertEq(creator.balance, creatorBefore);
+        assertEq(confirmedTreasury.balance, 0);
+        assertEq(changedTreasury.balance, 0);
+        assertEq(factory.tokenCount(), 0);
+    }
+
     function testBnbPaymentRollsBackWhenTokenDeploymentFails() public {
         uint256 bnbFee = factory.BNB_CREATION_FEE();
         vm.deal(creator, 1 ether);
