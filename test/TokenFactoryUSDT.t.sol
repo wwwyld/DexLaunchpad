@@ -66,7 +66,7 @@ contract TokenFactoryUSDTTest is Test {
     MockBscUSDT internal usdt;
     address internal treasury = address(0xBEEF);
     address internal creator = address(0xCAFE);
-    uint256 internal fee = 5 ether;
+    uint256 internal fee = 2 ether;
 
     function setUp() public {
         usdt = new MockBscUSDT();
@@ -94,10 +94,10 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(taxedFactory.tokenCount(), 0);
     }
 
-    function testFactoryUses18DecimalPaymentTokenAndFiveDollarFee() public view {
+    function testFactoryUses18DecimalPaymentTokenAndTwoDollarFee() public view {
         assertEq(factory.FACTORY_VERSION(), 1);
         assertEq(factory.paymentTokenDecimals(), 18);
-        assertEq(factory.creationFee(), 5 ether);
+        assertEq(factory.creationFee(), 2 ether);
         assertEq(factory.MAX_CREATION_FEE(), 5 ether);
         assertEq(address(factory.paymentToken()), address(usdt));
     }
@@ -111,7 +111,7 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(token.symbol(), "EXT");
         assertEq(token.totalSupply(), 1_000_000 ether);
         assertEq(token.balanceOf(creator), 1_000_000 ether);
-        assertEq(usdt.balanceOf(creator), 95 ether);
+        assertEq(usdt.balanceOf(creator), 98 ether);
         assertEq(usdt.balanceOf(treasury), 5 ether);
         assertTrue(factory.isLaunchToken(tokenAddress));
         assertEq(factory.tokenCount(), 1);
@@ -160,15 +160,15 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.tokenCount(), 0);
     }
 
-    function testCreationFeeCannotExceedAdvertisedFiveUsdtCap() public {
+    function testCreationFeeCannotExceedAdvertisedTwoUsdtCap() public {
         vm.expectRevert(TokenFactoryUSDT.InvalidFee.selector);
-        factory.setCreationFee(6 ether);
+        factory.setCreationFee(3 ether);
         assertEq(factory.creationFee(), 5 ether);
     }
 
     function testRejectsFeeAboveUserConfirmedMaximum() public {
         vm.prank(creator);
-        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, fee, 4 ether));
+        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, fee, 1 ether));
         factory.createToken("Example", "EXT", 100, 18, 4 ether, treasury);
         assertEq(usdt.balanceOf(creator), 100 ether);
     }
