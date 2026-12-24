@@ -94,7 +94,7 @@
         show($("verify-status"), "核验未通过（" + failed.length + " 项）： " + failed.map(x => x[0]).join("、"), "bad");
         return;
       }
-      verifiedConfig = `// BNB Smart Chain mainnet · verified USDT Factory V1
+      verifiedConfig = `// BNB Smart Chain mainnet · verified dual-payment Factory V1
 window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   chainId: 56,
   chainHex: "0x38",
