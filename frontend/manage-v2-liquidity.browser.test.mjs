@@ -213,7 +213,7 @@ try {
   await setup(changedToken, "token-change-during-approval");
   await changedToken.getByRole("button", { name: "读取 V2 LP 余额" }).click();
   await changedToken.getByRole("button", { name: "授权并撤出流动性" }).click();
-  await changedToken.getByText(/授权期间代币地址发生变化/).waitFor();
+  await changedToken.getByText(/撤出期间代币地址发生变化/).waitFor();
   const changedState = await changedToken.evaluate(() => ({ calls: window.__v2Mock.calls.length }));
   assert.equal(changedState.calls, 0, "must not submit withdrawal against a different token after approval");
   assert.equal(await changedToken.locator("#withdraw-button").isDisabled(), true);
