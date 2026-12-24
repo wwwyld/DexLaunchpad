@@ -189,12 +189,59 @@ async function withdraw() {
       throw new Error("LP 授权已完成，但剩余 BNB 不足以安全提交撤出交易。不要重复授权。");
     }
     if(!window.confirm("确认撤出 "+percent+"% 流动性？LP 将被销毁，Token 和 BNB 返回当前钱包。")) return;
+
+    // The confirmation dialog is another user-controlled pause. Revalidate
+    // wallet, network, selected Pair, LP balance, reserves and allowance again
+    // after it closes, immediately before preparing the withdrawal transaction.
+    if(validAddress($("token-address").value.trim(),"代币合约")!==selectedTokenAddress) {
+      throw new Error("最终确认期间代币地址发生变化，请重新读取 LP 后再撤出");
+    }
+    const [postConfirmNetwork,postConfirmAccount]=await Promise.all([
+      provider.getNetwork(),signer.getAddress()
+    ]);
+    if(postConfirmNetwork.chainId!==56n) {
+      throw new Error("最终确认期间钱包网络发生变化，请切回 BNB Smart Chain 主网");
+    }
+    if(ethers.getAddress(postConfirmAccount)!==account) {
+      throw new Error("最终确认期间钱包账户发生变化，请重新连接钱包并读取 LP");
+    }
+    fresh=await readPosition();
+    if(fresh.tokenAddress!==selectedTokenAddress||fresh.pairAddress!==originalPairAddress) {
+      throw new Error("最终确认期间交易对发生变化，请重新读取 LP 后再试");
+    }
+    if(fresh.lpBalance<lpAmount) {
+      throw new Error("最终确认期间 LP 余额发生变化，请重新读取后再撤出");
+    }
+    const finalPairReader=new ethers.Contract(fresh.pairAddress,PAIR_ABI,provider);
+    const finalAllowance=await finalPairReader.allowance(account,ROUTER_ADDRESS);
+    if(finalAllowance<lpAmount) {
+      throw new Error("最终确认后 LP 授权额度不足，请重新授权");
+    }
+    minToken=lpAmount*fresh.reserveToken/fresh.totalSupply*BigInt(10000-SLIPPAGE_BPS)/10000n;
+    minBnb=lpAmount*fresh.reserveWbnb/fresh.totalSupply*BigInt(10000-SLIPPAGE_BPS)/10000n;
+    if(minToken<=0n||minBnb<=0n) {
+      throw new Error("最终确认后预计收回金额过小，无法建立有效滑点保护");
+    }
+    const finalRouter=new ethers.Contract(ROUTER_ADDRESS,ROUTER_ABI,signer);
+    const finalDeadline=Math.floor(Date.now()/1000)+10*60;
+    const finalGas=await finalRouter.removeLiquidityETH.estimateGas(
+      fresh.tokenAddress,lpAmount,minToken,minBnb,account,finalDeadline
+    );
+    const [finalBalance,finalFeeData]=await Promise.all([
+      provider.getBalance(account),provider.getFeeData()
+    ]);
+    const finalGasPrice=finalFeeData.maxFeePerGas??finalFeeData.gasPrice;
+    if(finalGasPrice===null||finalBalance<finalGas*finalGasPrice*120n/100n+GAS_RESERVE) {
+      throw new Error("最终确认后 BNB 余额不足以安全提交撤出交易");
+    }
     const tokenReader=new ethers.Contract(fresh.tokenAddress,TOKEN_ABI,provider);
     const [tokenBalanceBefore,bnbBalanceBefore]=await Promise.all([
       tokenReader.balanceOf(account),provider.getBalance(account)
     ]);
     status("请在钱包确认撤出交易。","pending");
-    const tx=await router.removeLiquidityETH(fresh.tokenAddress,lpAmount,minToken,minBnb,account,deadline);
+    const tx=await finalRouter.removeLiquidityETH(
+      fresh.tokenAddress,lpAmount,minToken,minBnb,account,finalDeadline
+    );
     status("撤出交易已提交："+tx.hash+"，等待链上确认。","pending");
     const receipt=await tx.wait();
     if(!receipt||receipt.status!==1) throw new Error("撤出交易未成功确认");
