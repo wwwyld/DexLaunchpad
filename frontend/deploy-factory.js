@@ -1,16 +1,15 @@
-// Legacy browser deployment page intentionally disabled.
-// The old page deploys the native-BNB TokenFactory V2 and is incompatible with
-// the new USDT-denominated TokenFactoryUSDT. Production deployment is operator-only
-// through script/DeployTokenFactoryUSDT.s.sol and a secured local Foundry environment.
+// Browser-based deployment is intentionally disabled.
+// The selected release path reuses the existing native-BNB TokenFactory V2.
+// Do not deploy another Factory from a public browser page.
 const status = document.getElementById("deploy-status");
 const deployButton = document.getElementById("deploy-button");
 const connectButton = document.getElementById("connect-button");
 if (deployButton) {
   deployButton.disabled = true;
-  deployButton.textContent = "已停用：请使用 USDT Factory 部署流程";
+  deployButton.textContent = "已停用：复用现有 BNB Factory";
 }
 if (connectButton) connectButton.disabled = true;
 if (status) {
   status.dataset.kind = "pending";
-  status.textContent = "旧版浏览器部署页会部署收取 BNB 的旧 Factory，已停用以避免错误部署。新版 1 USDT Factory 仅允许管理员使用 Foundry 部署；完成链上核验后，再将 Factory 地址写入 frontend/config.js。";
+  status.textContent = "本项目选择复用原有 BNB 收费 Factory，不重新部署。请先核对主网地址、版本、Owner、Treasury 和链上费率；未配置已核验地址前，发币入口保持关闭。";
 }
