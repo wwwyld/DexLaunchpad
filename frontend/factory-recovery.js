@@ -12,6 +12,10 @@
     "function treasury() view returns(address)",
     "function owner() view returns(address)"
   ];
+  const SAFE_ABI = [
+    "function getThreshold() view returns(uint256)",
+    "function getOwners() view returns(address[])"
+  ];
   const TOKEN_ABI = ["function symbol() view returns(string)", "function decimals() view returns(uint8)"];
   let verifiedConfig = "";
   function show(el, message, kind = "") {
@@ -49,6 +53,18 @@
       const [symbol, decimals] = await Promise.all([token.symbol(), token.decimals()]);
       const ownerAddress = ethers.getAddress(owner);
       const treasuryAddress = ethers.getAddress(treasury);
+      let safeThreshold = 0n;
+      let safeOwnerCount = 0;
+      let safeCompatible = false;
+      if (await provider.getCode(ownerAddress) !== "0x") {
+        try {
+          const safe = new ethers.Contract(ownerAddress, SAFE_ABI, provider);
+          const [threshold, owners] = await Promise.all([safe.getThreshold(), safe.getOwners()]);
+          safeThreshold = threshold;
+          safeOwnerCount = owners.length;
+          safeCompatible = threshold >= 2n && threshold <= BigInt(owners.length);
+        } catch {}
+      }
       const checks = [
         ["BNB Chain 主网 Chain ID", network.chainId === 56n, "56"],
         ["Factory 合约代码", code !== "0x", "已部署"],
@@ -59,6 +75,8 @@
         ["最大服务费", maxFee === 2n * 10n ** 18n, ethers.formatUnits(maxFee, 18) + " USDT"],
         ["当前服务费", fee === 2n * 10n ** 18n, ethers.formatUnits(fee, 18) + " USDT"],
         ["Owner 非零", ownerAddress !== ethers.ZeroAddress, ownerAddress],
+        ["Owner 为 Safe 多签且阈值至少 2", safeCompatible,
+          safeCompatible ? safeThreshold.toString() + " / " + safeOwnerCount + " owners" : "多签核验失败"],
         ["Treasury 非零", treasuryAddress !== ethers.ZeroAddress, treasuryAddress],
         ["Owner 与 Treasury 不同", ownerAddress !== treasuryAddress, "地址不相同"]
       ];
