@@ -16,7 +16,7 @@ import {LaunchToken} from "../token/LaunchToken.sol";
 contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    uint256 public constant FACTORY_VERSION = 1;
+    uint256 public constant FACTORY_VERSION = 2;
     uint256 public constant MAX_CREATION_FEE = 2 ether;
     /// @notice Fixed native BNB fee, priced once at approximately 2 USDT.
     /// @dev 0.00431 BNB; this value does not auto-adjust with the market price.
