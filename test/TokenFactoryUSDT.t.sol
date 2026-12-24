@@ -101,7 +101,7 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(token.symbol(), "EXT");
         assertEq(token.totalSupply(), 1_000_000 ether);
         assertEq(token.balanceOf(creator), 1_000_000 ether);
-        assertEq(usdt.balanceOf(creator), 98 ether);
+        assertEq(usdt.balanceOf(creator), 95 ether);
         assertEq(usdt.balanceOf(treasury), 5 ether);
         assertTrue(factory.isLaunchToken(tokenAddress));
         assertEq(factory.tokenCount(), 1);
