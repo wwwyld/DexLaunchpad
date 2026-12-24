@@ -30,6 +30,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     error InvalidAddress();
     error OwnerTreasuryMustDiffer();
     error TreasuryCannotBeFactory();
+    error OwnerCannotBeFactory();
     error InvalidPaymentToken();
     error InvalidFee();
     error FeeExceedsMax(uint256 currentFee, uint256 maxFee);
@@ -115,6 +116,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     }
 
     function _transferOwnership(address newOwner) internal override {
+        if (newOwner == address(this)) revert OwnerCannotBeFactory();
         if (newOwner != address(0) && newOwner == treasury) revert OwnerTreasuryMustDiffer();
         super._transferOwnership(newOwner);
     }
