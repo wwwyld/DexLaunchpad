@@ -5,15 +5,16 @@ const cfg = window.DEX_LAUNCHPAD_CONFIG || {};
 const ZERO = ethers.ZeroAddress;
 const FACTORY_ABI = [
   "function FACTORY_VERSION() view returns (uint256)",
-  "function CREATION_FEE() view returns (uint256)",
-  "function feeToken() view returns (address)",
+  "function MAX_CREATION_FEE() view returns (uint256)",
+  "function creationFee() view returns (uint256)",
+  "function paymentToken() view returns (address)",
+  "function paymentTokenDecimals() view returns (uint8)",
   "function treasury() view returns (address)",
   "function owner() view returns (address)",
-  "function createToken(string name,string symbol,uint256 wholeTokenSupply,uint8 decimals) returns (address)",
-  "event TokenCreated(address indexed token,address indexed creator,string name,string symbol,uint256 wholeTokenSupply,uint8 decimals)"
+  "function createToken(string name,string symbol,uint256 wholeTokenSupply,uint8 decimals,uint256 maxFee,address expectedTreasury) returns (address)",
+  "event TokenCreated(address indexed token,address indexed creator,address indexed paymentToken,uint256 creationFee)"
 ];
 const USDT_ABI = [
-  "function name() view returns (string)",
   "function symbol() view returns (string)",
   "function decimals() view returns (uint8)",
   "function balanceOf(address) view returns (uint256)",
@@ -41,18 +42,17 @@ function getWallet() {
   return p;
 }
 async function ensureBsc() {
-  let chain = await wallet.request({ method: "eth_chainId" });
+  const chain = await wallet.request({ method: "eth_chainId" });
   if (String(chain).toLowerCase() !== "0x38") {
     await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x38" }] });
   }
   provider = new ethers.BrowserProvider(wallet);
-  const network = await provider.getNetwork();
-  if (network.chainId !== 56n) throw new Error("请切换到 BNB Chain 主网（Chain ID 56）");
+  if ((await provider.getNetwork()).chainId !== 56n) throw new Error("请切换到 BNB Chain 主网（Chain ID 56）");
   signer = await provider.getSigner();
   account = ethers.getAddress(await signer.getAddress());
 }
 function configuredFactory() {
-  if (!ethers.isAddress(cfg.factoryAddress || "") || cfg.factoryAddress === ZERO) {
+  if (!ethers.isAddress(cfg.factoryAddress || "") || ethers.getAddress(cfg.factoryAddress) === ZERO) {
     throw new Error("新版 USDT Factory 尚未部署并配置，当前不会发起收费交易");
   }
   return ethers.getAddress(cfg.factoryAddress);
@@ -61,25 +61,27 @@ async function validateFactory() {
   const address = configuredFactory();
   if (await provider.getCode(address) === "0x") throw new Error("Factory 地址没有合约代码");
   factory = new ethers.Contract(address, FACTORY_ABI, signer);
-  const [version, fee, feeToken, treasury, owner] = await Promise.all([
-    factory.FACTORY_VERSION(), factory.CREATION_FEE(), factory.feeToken(),
-    factory.treasury(), factory.owner()
+  const [version, maxFee, fee, paymentToken, paymentDecimals, treasury, owner] = await Promise.all([
+    factory.FACTORY_VERSION(), factory.MAX_CREATION_FEE(), factory.creationFee(),
+    factory.paymentToken(), factory.paymentTokenDecimals(), factory.treasury(), factory.owner()
   ]);
-  if (version !== 3n) throw new Error("Factory 版本不匹配");
-  if (fee !== ethers.parseUnits("2", 18)) throw new Error("Factory 收费不是固定 2 USDT，已阻止交易");
-  if (ethers.getAddress(feeToken) !== ethers.getAddress(cfg.feeTokenAddress)) {
+  if (version !== BigInt(cfg.factoryVersion || 1)) throw new Error("Factory 版本不匹配");
+  const expectedFee = ethers.parseUnits("2", 18);
+  if (maxFee !== expectedFee || fee !== expectedFee) throw new Error("Factory 收费不是固定 2 USDT，已阻止交易");
+  if (ethers.getAddress(paymentToken) !== ethers.getAddress(cfg.feeTokenAddress)) {
     throw new Error("Factory 绑定的 USDT 合约与官网配置不一致");
   }
-  if (ethers.getAddress(treasury) === ZERO || ethers.getAddress(treasury) === address ||
-      ethers.getAddress(owner) === ZERO || ethers.getAddress(owner) === ethers.getAddress(treasury)) {
-    throw new Error("Factory Owner 或 Treasury 配置无效");
-  }
-  usdt = new ethers.Contract(feeToken, USDT_ABI, signer);
+  if (paymentDecimals !== 18n) throw new Error("Factory 支付代币小数位不是 18");
+  const treasuryAddress = ethers.getAddress(treasury);
+  const ownerAddress = ethers.getAddress(owner);
+  if (treasuryAddress === ZERO || treasuryAddress === address || ownerAddress === ZERO ||
+      ownerAddress === treasuryAddress) throw new Error("Factory Owner 或 Treasury 配置无效");
+  usdt = new ethers.Contract(paymentToken, USDT_ABI, signer);
   const [symbol, decimals] = await Promise.all([usdt.symbol(), usdt.decimals()]);
-  if (decimals !== 18n) throw new Error("USDT 合约小数位不是 18，已阻止交易");
-  $("creation-fee").textContent = "2 USDT（授权与发币分两笔交易；另需 BNB Gas）";
-  $("treasury-address").textContent = ethers.getAddress(treasury);
-  return { address, treasury: ethers.getAddress(treasury), fee: fee };
+  if (decimals !== 18n || symbol !== "USDT") throw new Error("支付代币不是预期的 18 位 USDT");
+  $("creation-fee").textContent = "2 USDT（另需 BNB Gas）";
+  $("treasury-address").textContent = treasuryAddress;
+  return { address, treasury: treasuryAddress, fee };
 }
 function validateForm() {
   const name = $("token-name").value.trim();
@@ -91,6 +93,20 @@ function validateForm() {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new Error("小数位数必须为 0–18");
   return { name, symbol, supply: BigInt(rawSupply), decimals };
 }
+function assertFormUnchanged(v) {
+  if ($("token-name").value.trim() !== v.name || $("token-symbol").value.trim() !== v.symbol ||
+      $("token-supply").value.trim() !== v.supply.toString() ||
+      Number($("token-decimals").value) !== v.decimals) {
+    throw new Error("确认期间代币参数发生变化，已取消发币");
+  }
+}
+async function assertWalletUnchanged(expected) {
+  const [chain, accounts] = await Promise.all([
+    wallet.request({ method: "eth_chainId" }), wallet.request({ method: "eth_accounts" })
+  ]);
+  if (String(chain).toLowerCase() !== "0x38" || !accounts?.length ||
+      ethers.getAddress(accounts[0]) !== expected) throw new Error("钱包网络或账户已变化，已取消发币");
+}
 async function connectWallet() {
   wallet = getWallet();
   await wallet.request({ method: "eth_requestAccounts" });
@@ -101,7 +117,7 @@ async function connectWallet() {
     await validateFactory();
     $("create-button").disabled = false;
     $("create-button").textContent = "创建代币并支付 2 USDT";
-    status("链、Factory 版本、USDT 地址和收费金额检查通过。", "success");
+    status("链、Factory、USDT 合约及固定收费检查通过。", "success");
   } catch (e) {
     $("create-button").disabled = true;
     $("create-button").textContent = "发币服务暂不可用";
@@ -117,33 +133,39 @@ async function createToken(event) {
     if (!factory || !usdt) throw new Error("新版 USDT Factory 尚未部署或校验失败");
     await ensureBsc();
     const values = validateForm();
+    const creator = account;
     const info = await validateFactory();
     const fee = ethers.parseUnits("2", 18);
-    const balance = await usdt.balanceOf(account);
+    const [balance, allowance] = await Promise.all([
+      usdt.balanceOf(creator), usdt.allowance(creator, info.address)
+    ]);
     if (balance < fee) throw new Error("USDT 余额不足，需要至少 2 USDT");
-    let allowance = await usdt.allowance(account, info.address);
-    if (allowance < fee) {
-      status("请在钱包中确认 USDT 授权，授权额度为 2 USDT…", "pending");
-      const approveTx = await usdt.approve(info.address, fee);
-      await approveTx.wait();
-      allowance = await usdt.allowance(account, info.address);
-      if (allowance < fee) throw new Error("USDT 授权未生效，请检查钱包交易");
-    }
-    const currentNetwork = await provider.getNetwork();
-    if (currentNetwork.chainId !== 56n) throw new Error("钱包网络已变化，取消发币");
-    const currentAccount = ethers.getAddress(await signer.getAddress());
-    if (currentAccount !== account) throw new Error("钱包账户已变化，取消发币");
-    if (await usdt.balanceOf(account) < fee) throw new Error("USDT 余额不足");
-    if (await usdt.allowance(account, info.address) < fee) throw new Error("USDT 授权额度不足");
     const confirmed = window.confirm(
       "请确认发币信息：\n代币名称：" + values.name +
       "\n代币符号：" + values.symbol + "\n发行总量：" + values.supply +
       "\n小数位数：" + values.decimals + "\n服务费：2 USDT" +
-      "\n收款金库：" + info.treasury + "\n另需 BNB 支付 Gas。"
+      "\n收款金库：" + info.treasury +
+      (allowance < fee ? "\n需要先授权 2 USDT，再提交发币交易。" : "") +
+      "\n另需 BNB 支付 Gas。"
     );
-    if (!confirmed) { status("已取消发币；如刚才已授权，授权仍保留在链上。", "pending"); return; }
-    status("正在提交发币交易…", "pending");
-    const tx = await factory.createToken(values.name, values.symbol, values.supply, values.decimals);
+    if (!confirmed) { status("已取消发币，本次不会提交交易。", "pending"); return; }
+    assertFormUnchanged(values);
+    await assertWalletUnchanged(creator);
+    if (allowance < fee) {
+      status("请在钱包中确认 2 USDT 授权交易…", "pending");
+      const approveTx = await usdt.approve(info.address, fee);
+      const approveReceipt = await approveTx.wait();
+      if (!approveReceipt || approveReceipt.status !== 1) throw new Error("USDT 授权交易失败");
+    }
+    assertFormUnchanged(values);
+    await assertWalletUnchanged(creator);
+    const latestInfo = await validateFactory();
+    if (latestInfo.treasury !== info.treasury) throw new Error("收款金库已变化，请重新核对");
+    if (await usdt.balanceOf(creator) < fee || await usdt.allowance(creator, info.address) < fee) {
+      throw new Error("USDT 余额或授权额度不足");
+    }
+    status("请在钱包中确认发币交易（收取 2 USDT）…", "pending");
+    const tx = await factory.createToken(values.name, values.symbol, values.supply, values.decimals, fee, info.treasury);
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error("发币交易未成功确认");
     let tokenAddress = "";
@@ -151,18 +173,18 @@ async function createToken(event) {
       if (log.address.toLowerCase() !== info.address.toLowerCase()) continue;
       try {
         const parsed = factory.interface.parseLog(log);
-        if (parsed?.name === "TokenCreated" && parsed.args.creator.toLowerCase() === account.toLowerCase()) {
+        if (parsed?.name === "TokenCreated" && parsed.args.creator.toLowerCase() === creator.toLowerCase()) {
           tokenAddress = ethers.getAddress(parsed.args.token); break;
         }
       } catch {}
     }
     if (!tokenAddress || await provider.getCode(tokenAddress) === "0x") throw new Error("交易成功但未能核验代币地址，请保留交易哈希");
     const token = new ethers.Contract(tokenAddress, TOKEN_ABI, provider);
-    const [chainName, chainSymbol, chainDecimals, totalSupply, creatorBalance] = await Promise.all([
-      token.name(), token.symbol(), token.decimals(), token.totalSupply(), token.balanceOf(account)
+    const [name, symbol, decimals, totalSupply, creatorBalance] = await Promise.all([
+      token.name(), token.symbol(), token.decimals(), token.totalSupply(), token.balanceOf(creator)
     ]);
     const expected = values.supply * 10n ** BigInt(values.decimals);
-    if (chainName !== values.name || chainSymbol !== values.symbol || chainDecimals !== BigInt(values.decimals) ||
+    if (name !== values.name || symbol !== values.symbol || decimals !== BigInt(values.decimals) ||
         totalSupply !== expected || creatorBalance !== expected) throw new Error("代币已部署，但链上参数核验不一致；请保留交易哈希");
     const result = $("result");
     result.replaceChildren();
