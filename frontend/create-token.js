@@ -48,7 +48,7 @@ function getWallet() {
 function configuredFactoryAddress() {
   const address = cfg.factoryAddress;
   if (!ethers.isAddress(address || "") || address.toLowerCase() === ZERO_ADDRESS.toLowerCase()) {
-    throw new Error("发币服务正在完成主网部署，Factory 尚未配置，暂不能收取 1 USDT 或创建代币");
+    throw new Error("发币服务正在完成主网部署，Factory 尚未配置，暂不能收取 5 USDT 或创建代币");
   }
   return ethers.getAddress(address);
 }
@@ -132,7 +132,7 @@ async function connectWallet() {
   $("wallet-status").textContent = "已连接：" + shortAddress(account) + " · BSC 主网";
   $("connect-button").textContent = "钱包已连接";
   $("create-button").disabled = !cfg.factoryAddress || cfg.factoryAddress === ZERO_ADDRESS;
-  status("钱包已连接。发币服务费为 1 USDT（BSC），BNB Gas 由你自行承担。", "success");
+  status("钱包已连接。发币服务费为 5 USDT（BSC），BNB Gas 由你自行承担。", "success");
 }
 async function createToken(event) {
   event.preventDefault();
@@ -250,13 +250,13 @@ $("connect-button").addEventListener("click", async () => {
   }
 });
 $("create-form").addEventListener("submit", createToken);
-$("creation-fee").textContent = "1 USDT（BSC）+ BNB Gas";
+$("creation-fee").textContent = "5 USDT（BSC）+ BNB Gas";
 $("create-button").disabled = true;
-$("create-button").textContent = "连接钱包后创建并支付 1 USDT";
+$("create-button").textContent = "连接钱包后创建并支付 5 USDT";
 if (!cfg.factoryAddress || cfg.factoryAddress === ZERO_ADDRESS) {
   status("收费 Factory 尚未部署/配置。当前页面不会收取任何款项；完成主网部署并核验后才开放发币。", "pending");
 } else {
-  status("连接 BNB Smart Chain 钱包开始发币。服务费 1 USDT，Gas 由客户承担。");
+  status("连接 BNB Smart Chain 钱包开始发币。服务费 5 USDT，Gas 由客户承担。");
 }
 try {
   wallet = getWallet();
