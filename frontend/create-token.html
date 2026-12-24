@@ -18,13 +18,13 @@
     <section class="hero">
       <p class="eyebrow"><span></span> PROJECT LAUNCH / STEP 01</p>
       <h1>从一个代币，<em>开始你的项目。</em></h1>
-      <p class="subtitle">在 BNB Smart Chain 创建固定供应量 BEP-20 代币。平台每次创建收取 2 USDT（BEP20），BNB 仅用于支付 Gas。</p>
+      <p class="subtitle">在 BNB Smart Chain 创建固定供应量 BEP-20 代币。平台支持 USDT 或 BNB 支付发币服务费；BNB 服务费固定为 0.00431 BNB，另需支付网络 Gas。</p>
       <div class="progress-track" aria-label="创建代币流程"><span class="progress-active"></span><span></span><span></span></div>
       <div class="progress-labels"><b>代币信息</b><span>确认付款与部署</span><span>完成创建</span></div>
     </section>
     <section class="panel" id="create-panel">
       <div class="panel-heading">
-        <div><span class="panel-kicker">TOKEN CONFIGURATION</span><h2>填写你的代币信息</h2><p>固定供应量，全部代币铸造至当前钱包。发币前需授权 2 USDT，随后提交创建交易。</p></div>
+        <div><span class="panel-kicker">TOKEN CONFIGURATION</span><h2>填写你的代币信息</h2><p>固定供应量，全部代币铸造至当前钱包。选择 USDT 时需先授权 2 USDT；选择 BNB 时直接支付固定 0.00431 BNB。</p></div>
         <span class="step">STEP 01</span>
       </div>
       <form id="create-form">
@@ -34,7 +34,8 @@
           <label>发行总量<input id="token-supply" inputmode="numeric" type="text" pattern="[0-9]+" min="1" value="2400000" required></label>
           <label>小数位数<select id="token-decimals"><option selected>18</option><option>9</option><option>6</option><option>0</option></select></label>
         </div>
-        <div class="fee-row"><span>发币服务费</span><strong id="creation-fee">固定 2 USDT（另需 BNB Gas）</strong></div>
+        <label>支付方式<select id="fee-method"><option value="USDT" selected>USDT · 2 USDT</option><option value="BNB">BNB · 0.00431 BNB（固定报价）</option></select></label>
+        <div class="fee-row"><span>发币服务费</span><strong id="creation-fee">USDT：2 USDT；BNB：0.00431 BNB（另需 Gas）</strong></div>
         <div class="fee-row"><span>收款金库</span><strong id="treasury-address">连接并读取链上地址</strong></div>
         <button class="primary" id="create-button" type="submit" disabled>连接钱包后创建并支付 2 USDT</button>
       </form>
@@ -47,7 +48,7 @@
     </section>
     <section class="notice">
       <span class="notice-icon">✓</span><div><strong>费用与钱包安全</strong>
-      <p>平台每次收取 2 USDT。首次使用或授权不足时，需要先单独提交一笔 USDT 授权交易；随后发币与收取 2 USDT 在同一笔交易中完成。BNB Gas 另计。网页不会读取、上传或保存私钥。</p></div>
+      <p>平台支持两种服务费支付方式：2 USDT，或固定 0.00431 BNB。USDT 首次使用或授权不足时，需要先单独授权；BNB 支付无需 USDT 授权。发币与服务费收取在同一笔交易中完成。网络 Gas 另计。网页不会读取、上传或保存私钥。</p></div>
     </section>
     <section class="notice secondary-notice"><span class="notice-icon">i</span><div><strong>代币规则说明</strong><p>创建的代币为固定供应量，不含买卖税、黑名单、暂停或增发功能。部署成功不代表已有交易池；如需交易，还需创建流动性池并添加初始流动性。</p></div></section>
     <footer><a href="./index.html">DEXLAUNCHPAD</a><span> · BUILT FOR BNB CHAIN</span></footer>
