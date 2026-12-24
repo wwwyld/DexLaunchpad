@@ -95,7 +95,7 @@ contract TokenFactoryUSDTTest is Test {
     }
 
     function testFactoryUses18DecimalPaymentTokenAndTwoDollarFee() public view {
-        assertEq(factory.FACTORY_VERSION(), 1);
+        assertEq(factory.FACTORY_VERSION(), 2);
         assertEq(factory.paymentTokenDecimals(), 18);
         assertEq(factory.creationFee(), 2 ether);
         assertEq(factory.MAX_CREATION_FEE(), 2 ether);
