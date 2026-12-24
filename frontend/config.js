@@ -10,6 +10,6 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   feeAsset: "USDT",
   feeAmount: "2",
   feeTokenAddress: "0x55d398326f99059ff775485246999027b3197955",
-  factoryVersion: 3,
+  factoryVersion: 1,
   factoryAddress: ZERO_ADDRESS
 });
