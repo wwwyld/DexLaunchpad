@@ -52,6 +52,15 @@ contract MockFeeOnTransferUSDT is ERC20 {
     }
 }
 
+contract TokenFactorySelfOwnerDeploymentHelper {
+    function deploy(address initialOwner, address payable treasury, address paymentToken, uint256 creationFee)
+        external
+        returns (address)
+    {
+        return address(new TokenFactoryUSDT(initialOwner, treasury, paymentToken, creationFee));
+    }
+}
+
 contract TokenFactoryUSDTTest is Test {
     TokenFactoryUSDT internal factory;
     MockBscUSDT internal usdt;
@@ -179,6 +188,13 @@ contract TokenFactoryUSDTTest is Test {
         vm.expectRevert(TokenFactoryUSDT.TreasuryCannotBeFactory.selector);
         factory.setTreasury(payable(address(factory)));
         assertEq(factory.treasury(), treasury);
+    }
+
+    function testRejectsSelfAsInitialOwner() public {
+        TokenFactorySelfOwnerDeploymentHelper deployer = new TokenFactorySelfOwnerDeploymentHelper();
+        address predictedFactory = vm.computeCreateAddress(address(deployer), 1);
+        vm.expectRevert(TokenFactoryUSDT.OwnerCannotBeFactory.selector);
+        deployer.deploy(predictedFactory, payable(treasury), address(usdt), fee);
     }
 
     function testRejectsFactoryAsOwner() public {
