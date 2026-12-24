@@ -230,13 +230,13 @@ async function createToken(event) {
       throw new Error("提交前平台收款金库发生变化，已取消发币；请重新核对收款地址");
     }
     const confirmed = window.confirm(
-      "请最后核对发币信息：\\n" +
-      "代币名称：" + values.name + "\\n" +
-      "代币符号：" + values.symbol + "\\n" +
-      "发行总量：" + values.supply.toString() + "\\n" +
-      "小数位数：" + values.decimals + "\\n" +
-      "服务费：" + ethers.formatUnits(currentFee, cfg.usdtDecimals) + " USDT\\n" +
-      "收款金库：" + expectedTreasury + "\\n" +
+      "请最后核对发币信息：\n" +
+      "代币名称：" + values.name + "\n" +
+      "代币符号：" + values.symbol + "\n" +
+      "发行总量：" + values.supply.toString() + "\n" +
+      "小数位数：" + values.decimals + "\n" +
+      "服务费：" + ethers.formatUnits(currentFee, cfg.usdtDecimals) + " USDT\n" +
+      "收款金库：" + expectedTreasury + "\n" +
       "另需支付 BNB Gas。确认后将支付服务费并部署代币。"
     );
     if (!confirmed) {
