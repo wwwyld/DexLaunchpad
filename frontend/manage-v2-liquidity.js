@@ -196,13 +196,17 @@ async function withdraw() {
     if(validAddress($("token-address").value.trim(),"代币合约")!==selectedTokenAddress) {
       throw new Error("最终确认期间代币地址发生变化，请重新读取 LP 后再撤出");
     }
-    const [postConfirmNetwork,postConfirmAccount]=await Promise.all([
-      provider.getNetwork(),signer.getAddress()
+    const [postConfirmNetwork,postConfirmAccount,activeChainHex,activeAccounts]=await Promise.all([
+      provider.getNetwork(),signer.getAddress(),
+      window.ethereum.request({method:"eth_chainId"}),
+      window.ethereum.request({method:"eth_accounts"})
     ]);
-    if(postConfirmNetwork.chainId!==56n) {
+    if(postConfirmNetwork.chainId!==56n||String(activeChainHex).toLowerCase()!=="0x38") {
       throw new Error("最终确认期间钱包网络发生变化，请切回 BNB Smart Chain 主网");
     }
-    if(ethers.getAddress(postConfirmAccount)!==account) {
+    if(ethers.getAddress(postConfirmAccount)!==account||
+       !Array.isArray(activeAccounts)||!activeAccounts[0]||
+       ethers.getAddress(activeAccounts[0])!==account) {
       throw new Error("最终确认期间钱包账户发生变化，请重新连接钱包并读取 LP");
     }
     fresh=await readPosition();
