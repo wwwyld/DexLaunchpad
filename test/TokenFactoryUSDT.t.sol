@@ -30,6 +30,29 @@ contract MockSixDecimalUSDT is ERC20 {
     }
 }
 
+
+contract MockFeeOnTransferUSDT is ERC20 {
+    constructor() ERC20("Taxed USD", "tUSDT") {}
+
+    function decimals() public pure override returns (uint8) {
+        return 18;
+    }
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        if (from != address(0) && to != address(0)) {
+            uint256 tax = value / 100;
+            super._update(from, to, value - tax);
+            super._update(from, address(0), tax);
+        } else {
+            super._update(from, to, value);
+        }
+    }
+}
+
 contract TokenFactoryUSDTTest is Test {
     TokenFactoryUSDT internal factory;
     MockBscUSDT internal usdt;
@@ -43,6 +66,26 @@ contract TokenFactoryUSDTTest is Test {
         usdt.mint(creator, 100 ether);
         vm.prank(creator);
         usdt.approve(address(factory), type(uint256).max);
+    }
+
+
+    function testRejectsFeeOnTransferPaymentTokenAndRollsBack() public {
+        MockFeeOnTransferUSDT taxedUsdt = new MockFeeOnTransferUSDT();
+        TokenFactoryUSDT taxedFactory =
+            new TokenFactoryUSDT(address(this), payable(treasury), address(taxedUsdt), fee);
+        taxedUsdt.mint(creator, 100 ether);
+        vm.prank(creator);
+        taxedUsdt.approve(address(taxedFactory), fee);
+
+        vm.prank(creator);
+        vm.expectRevert(
+            abi.encodeWithSelector(TokenFactoryUSDT.IncorrectPaymentReceived.selector, fee, fee - fee / 100)
+        );
+        taxedFactory.createToken("Taxed Token", "TAX", 1_000, 18, fee);
+
+        assertEq(taxedUsdt.balanceOf(creator), 100 ether);
+        assertEq(taxedUsdt.balanceOf(treasury), 0);
+        assertEq(taxedFactory.tokenCount(), 0);
     }
 
     function testFactoryUses18DecimalPaymentTokenAndTwoDollarFee() public view {
