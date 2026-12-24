@@ -98,7 +98,7 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.FACTORY_VERSION(), 1);
         assertEq(factory.paymentTokenDecimals(), 18);
         assertEq(factory.creationFee(), 2 ether);
-        assertEq(factory.MAX_CREATION_FEE(), 5 ether);
+        assertEq(factory.MAX_CREATION_FEE(), 2 ether);
         assertEq(address(factory.paymentToken()), address(usdt));
     }
 
@@ -112,7 +112,7 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(token.totalSupply(), 1_000_000 ether);
         assertEq(token.balanceOf(creator), 1_000_000 ether);
         assertEq(usdt.balanceOf(creator), 98 ether);
-        assertEq(usdt.balanceOf(treasury), 5 ether);
+        assertEq(usdt.balanceOf(treasury), 2 ether);
         assertTrue(factory.isLaunchToken(tokenAddress));
         assertEq(factory.tokenCount(), 1);
         assertEq(factory.tokenAt(0), tokenAddress);
@@ -163,13 +163,13 @@ contract TokenFactoryUSDTTest is Test {
     function testCreationFeeCannotExceedAdvertisedTwoUsdtCap() public {
         vm.expectRevert(TokenFactoryUSDT.InvalidFee.selector);
         factory.setCreationFee(3 ether);
-        assertEq(factory.creationFee(), 5 ether);
+        assertEq(factory.creationFee(), 2 ether);
     }
 
     function testRejectsFeeAboveUserConfirmedMaximum() public {
         vm.prank(creator);
         vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, fee, 1 ether));
-        factory.createToken("Example", "EXT", 100, 18, 4 ether, treasury);
+        factory.createToken("Example", "EXT", 100, 18, 1 ether, treasury);
         assertEq(usdt.balanceOf(creator), 100 ether);
     }
 
@@ -184,9 +184,9 @@ contract TokenFactoryUSDTTest is Test {
         new TokenFactoryUSDT(address(this), payable(address(this)), address(usdt), fee);
     }
 
-    function testRejectsInitialFeeAboveFiveUsdtCap() public {
+    function testRejectsInitialFeeAboveTwoUsdtCap() public {
         vm.expectRevert(TokenFactoryUSDT.InvalidFee.selector);
-        new TokenFactoryUSDT(address(this), payable(treasury), address(usdt), 6 ether);
+        new TokenFactoryUSDT(address(this), payable(treasury), address(usdt), 3 ether);
     }
 
     function testRejectsZeroCreationFeeAtDeployment() public {
@@ -203,7 +203,7 @@ contract TokenFactoryUSDTTest is Test {
     function testOnlyOwnerCanChangeFee() public {
         vm.prank(creator);
         vm.expectRevert();
-        factory.setCreationFee(6 ether);
+        factory.setCreationFee(3 ether);
     }
 
     function testOwnerCanChangeTreasury() public {
