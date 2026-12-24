@@ -129,7 +129,7 @@ async function connectWallet() {
   await ensureBsc();
   $("wallet-status").textContent = "已连接：" + shortAddress(account) + " · BSC 主网";
   $("connect-button").textContent = "钱包已连接";
-  $("create-button").disabled = false;
+  $("create-button").disabled = !cfg.factoryAddress || cfg.factoryAddress === ZERO_ADDRESS;
   status("钱包已连接。发币服务费为 1 USDT（BSC），BNB Gas 由你自行承担。", "success");
 }
 async function createToken(event) {
@@ -227,7 +227,7 @@ async function createToken(event) {
   } catch (error) {
     status(error?.shortMessage || error?.reason || error?.message || "创建失败", "error");
   } finally {
-    $("create-button").disabled = !signer;
+    $("create-button").disabled = !signer || !cfg.factoryAddress || cfg.factoryAddress === ZERO_ADDRESS;
   }
 }
 
