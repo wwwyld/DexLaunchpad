@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright";
+
+const root = process.cwd();
+const server = http.createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+    const relative = pathname === "/" ? "frontend/manage-v2-liquidity.html" : pathname.replace(/^\//, "");
+    const file = path.resolve(root, relative);
+    if (!file.startsWith(path.resolve(root) + path.sep)) throw new Error("invalid path");
+    const body = await readFile(file);
+    const ext = path.extname(file);
+    res.setHeader("content-type", ext === ".html" ? "text/html" :
+      ext === ".css" ? "text/css" :
+      ext === ".js" || ext === ".mjs" ? "text/javascript" : "application/octet-stream");
+    res.end(body);
+  } catch { res.statusCode = 404; res.end("not found"); }
+});
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+const address = server.address();
+const browser = await chromium.launch({ headless: true });
+const wallet = "0xf5490000000000000000000000000000000090dc";
+const token = "0x1111111111111111111111111111111111111111";
+const pairAddress = "0x9999999999999999999999999999999999999999";
+const wbnb = "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c";
+const router = "0x10ED43C718714eb63d5aA57B78B54704E256024E";
+const factory = "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73";
+
+const mock = String.raw\`
+  const wallet = "WALLET_PLACEHOLDER", token = "TOKEN_PLACEHOLDER", pairAddress = "PAIR_PLACEHOLDER";
+  const wbnb = "WBNB_PLACEHOLDER", routerAddress = "ROUTER_PLACEHOLDER", factoryAddress = "FACTORY_PLACEHOLDER";
+  const scenario = new URLSearchParams(location.search).get("scenario") || "success";
+  const state = { lp: scenario === "no-lp" ? 0n : 1000000000000000000n,
+    allowance: 0n, approved: 0n, removed: null, calls: [] };
+  globalThis.__v2Mock = state;
+  const format = (value, decimals) => {
+    const n = BigInt(value), d = 10n ** BigInt(decimals);
+    const whole = n / d, frac = (n % d).toString().padStart(decimals, "0").replace(/0+$/, "");
+    return frac ? whole + "." + frac : whole.toString();
+  };
+  export const ethers = {
+    ZeroAddress: "0x0000000000000000000000000000000000000000",
+    isAddress: v => typeof v === "string" && /^0x[0-9a-fA-F]{40}$/.test(v),
+    getAddress: v => v,
+    parseEther: v => BigInt(Math.round(Number(v) * 1e9)) * 1000000000n,
+    formatEther: v => format(v, 18),
+    formatUnits: (v, d) => format(v, Number(d)),
+    BrowserProvider: class {
+      async getSigner() { return { getAddress: async () => wallet }; }
+      async getNetwork() { return { chainId: scenario === "wrong-chain" ? 97n : 56n }; }
+      async getCode() { return "0x6001"; }
+      async getBalance() { return 1000000000000000000n; }
+      async getFeeData() { return { gasPrice: 1000000000n, maxFeePerGas: null }; }
+    },
+    Contract: class {
+      constructor(address) {
+        this.address = address;
+        if (address === token) {
+          this.name = async () => "Sample Token";
+          this.symbol = async () => "SAMP";
+          this.decimals = async () => 18;
+        }
+        if (address === factoryAddress) this.getPair = async () =>
+          scenario === "no-pair" ? "0x0000000000000000000000000000000000000000" : pairAddress;
+        if (address === routerAddress) {
+          this.factory = async () => factoryAddress;
+          this.WETH = async () => wbnb;
+          this.removeLiquidityETH = async (...args) => {
+            state.calls.push(args.map(v => typeof v === "bigint" ? v.toString() : v));
+            state.removed = args[1];
+            state.lp -= args[1];
+            return { hash: "0x" + "a".repeat(64), wait: async () => ({ status: 1 }) };
+          };
+          this.removeLiquidityETH.estimateGas = async () => 180000n;
+        }
+        if (address === pairAddress) {
+          this.token0 = async () => token;
+          this.token1 = async () => wbnb;
+          this.getReserves = async () => [1000000000000000000000n, 1000000000000000000n, 0];
+          this.totalSupply = async () => 10000000000000000000n;
+          this.balanceOf = async () => state.lp;
+          this.allowance = async () => state.allowance;
+          this.approve = async (_spender, amount) => {
+            state.approved = amount;
+            state.allowance = amount;
+            return { wait: async () => ({ status: 1 }) };
+          };
+          this.approve.estimateGas = async () => 50000n;
+        }
+      }
+    }
+  };
+\`.replaceAll("WALLET_PLACEHOLDER", wallet).replaceAll("TOKEN_PLACEHOLDER", token)
+ .replaceAll("PAIR_PLACEHOLDER", pairAddress).replaceAll("WBNB_PLACEHOLDER", wbnb)
+ .replaceAll("ROUTER_PLACEHOLDER", router).replaceAll("FACTORY_PLACEHOLDER", factory);
+
+async function setup(page, scenario = "success") {
+  await page.route("https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm", route =>
+    route.fulfill({ status: 200, contentType: "text/javascript", body: mock }));
+  await page.addInitScript(walletAddress => {
+    window.ethereum = {
+      request: async ({ method }) => method === "eth_requestAccounts" ? [walletAddress] : null,
+      on: () => {}
+    };
+    window.confirm = () => true;
+  }, wallet);
+  await page.goto("http://127.0.0.1:" + address.port + "/frontend/manage-v2-liquidity.html?scenario=" + scenario);
+  await page.locator("#token-address").fill(token);
+  await page.getByRole("button", { name: "连接钱包" }).click();
+}
+
+try {
+  const page = await browser.newPage();
+  await setup(page);
+  await page.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await page.getByText("Sample Token（SAMP）").waitFor();
+  assert.equal(await page.locator("#withdraw-button").isDisabled(), false);
+  assert.match(await page.locator("#position-details").textContent(), /钱包 LP 余额：1/);
+  assert.match(await page.locator("#position-details").textContent(), /当前份额：10\.00%/);
+  await page.locator("#withdraw-percent").selectOption("50");
+  await page.getByRole("button", { name: "授权并撤出流动性" }).click();
+  await page.getByText(/撤出成功/).waitFor();
+  const result = await page.evaluate(() => ({
+    lp: window.__v2Mock.lp.toString(),
+    approved: window.__v2Mock.approved.toString(),
+    removed: window.__v2Mock.removed.toString(),
+    args: window.__v2Mock.calls[0]
+  }));
+  assert.equal(result.lp, "500000000000000000");
+  assert.equal(result.approved, "500000000000000000");
+  assert.equal(result.removed, "500000000000000000");
+  assert.equal(result.args[0], token);
+  assert.equal(result.args[2], "49750000000000000000");
+  assert.equal(result.args[3], "49750000000000000");
+  assert.equal(result.args[4], wallet);
+  await page.close();
+
+  const noLp = await browser.newPage();
+  await setup(noLp, "no-lp");
+  await noLp.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await noLp.getByText(/当前钱包没有该交易对的 LP 代币/).waitFor();
+  assert.equal(await noLp.locator("#withdraw-button").isDisabled(), true);
+  await noLp.close();
+
+  const noPair = await browser.newPage();
+  await setup(noPair, "no-pair");
+  await noPair.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await noPair.getByText(/尚未创建 Token\/WBNB 交易对/).waitFor();
+  assert.equal(await noPair.locator("#withdraw-button").isDisabled(), true);
+  await noPair.close();
+
+  const wrongChain = await browser.newPage();
+  await setup(wrongChain, "wrong-chain");
+  await wrongChain.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await wrongChain.getByText(/请切换到 BNB Smart Chain 主网/).waitFor();
+  assert.equal(await wrongChain.locator("#withdraw-button").isDisabled(), true);
+  await wrongChain.close();
+  console.log("V2 LP browser tests passed: wallet, pair lookup, LP balance/share, approval, exact withdrawal bounds, partial withdrawal, recipient, no-LP, no-pair, wrong-chain.");
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}
