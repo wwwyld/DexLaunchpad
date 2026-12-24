@@ -260,7 +260,7 @@ async function withdraw() {
     await readPositionAfterWithdraw(fresh.tokenAddress);
     const receivedText=receivedToken===null||receivedBnb===null
       ?"交易已成功，但钱包余额同时发生其他变化，无法准确拆分本次到账金额。"
-      :"本次实际到账："+ethers.formatUnits(receivedToken,fresh.decimals)+" "+fresh.symbol+" + "+ethers.formatEther(receivedBnb)+" BNB（已扣除本次 Gas 成本影响）。";
+      :"到账估算（按交易前后钱包余额净变化，BNB 已加回本次 Gas）："+ethers.formatUnits(receivedToken,fresh.decimals)+" "+fresh.symbol+" + "+ethers.formatEther(receivedBnb)+" BNB。注意：若交易前后有其他转账、重基准或反射分红，这个余额差额不等于本笔交易的精确事件金额。";
     status("撤出成功！"+receivedText+" 交易："+tx.hash,"success");
   } catch(e) {
     status(e?.shortMessage||e?.reason||e?.message||"撤出失败","error");
