@@ -11,7 +11,7 @@ interface ISafeMultisigOwner {
     function getOwners() external view returns (address[] memory);
 }
 
-/// @notice Deploys the USDT-fee factory to BNB Smart Chain mainnet only.
+/// @notice Deploys the dual-payment Factory V2 to BNB Smart Chain mainnet only.
 contract DeployTokenFactoryUSDT is Script {
     address internal constant BSC_USDT = 0x55d398326f99059fF775485246999027B3197955;
 
