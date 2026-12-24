@@ -79,8 +79,10 @@ async function validateFactory() {
       ownerAddress === ethers.getAddress(treasury)) {
     throw new Error("Factory Owner 或 Treasury 配置无效");
   }
-  if (await provider.getCode(ownerAddress) !== "0x") {
-    throw new Error("Factory Owner 必须是普通钱包地址（EOA），不能是合约钱包");
+  const ownerCode = await provider.getCode(ownerAddress);
+  const ownerIsEoa = ownerCode === "0x" || /^0xef0100[0-9a-f]{40}$/i.test(ownerCode);
+  if (!ownerIsEoa) {
+    throw new Error("Factory Owner 必须是普通钱包或 EIP-7702 委托钱包，不能是普通合约钱包");
   }
   usdt = new ethers.Contract(paymentToken, USDT_ABI, signer);
   const [symbol, decimals] = await Promise.all([usdt.symbol(), usdt.decimals()]);
