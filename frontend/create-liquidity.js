@@ -134,6 +134,7 @@ async function addLiquidity(event) {
     const fraction = tokenAmountText.split(".")[1] || "";
     if (fraction.length > tokenDecimals) throw new Error("代币数量的小数位不能超过该代币精度：" + tokenDecimals);
     const tokenAmount = ethers.parseUnits(tokenAmountText, tokenDecimals);
+    if (tokenAmount <= 0n) throw new Error("代币数量必须大于 0");
     if (ethers.getAddress(routerFactory) !== factoryAddress || ethers.getAddress(routerWbnb) !== wbnbAddress) {
       throw new Error("PancakeSwap Router 的 Factory/WBNB 校验失败");
     }
@@ -208,8 +209,11 @@ async function addLiquidity(event) {
       { value: bnbAmount }
     );
     const latestBalance = await provider.getBalance(account);
-    const addCost = addGas * gasPrice;
-    if (latestBalance < bnbAmount + addCost * 120n / 100n) {
+    const latestFeeData = await provider.getFeeData();
+    const latestGasPrice = latestFeeData.maxFeePerGas ?? latestFeeData.gasPrice;
+    if (latestGasPrice === null) throw new Error("无法读取最新 BNB 主网 Gas 价格");
+    const addCost = addGas * latestGasPrice;
+    if (latestBalance < bnbAmount + addCost * 120n / 100n + GAS_RESERVE) {
       throw new Error("授权已完成，但剩余 BNB 不足以安全提交加池交易。请勿重复授权；当前授权额度已生效。");
     }
 
