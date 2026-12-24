@@ -58,7 +58,7 @@ contract TokenFactoryUSDTTest is Test {
     MockBscUSDT internal usdt;
     address internal treasury = address(0xBEEF);
     address internal creator = address(0xCAFE);
-    uint256 internal fee = 2 ether;
+    uint256 internal fee = 5 ether;
 
     function setUp() public {
         usdt = new MockBscUSDT();
@@ -88,10 +88,10 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(taxedFactory.tokenCount(), 0);
     }
 
-    function testFactoryUses18DecimalPaymentTokenAndTwoDollarFee() public view {
+    function testFactoryUses18DecimalPaymentTokenAndFiveDollarFee() public view {
         assertEq(factory.FACTORY_VERSION(), 1);
         assertEq(factory.paymentTokenDecimals(), 18);
-        assertEq(factory.creationFee(), 2 ether);
+        assertEq(factory.creationFee(), 5 ether);
         assertEq(address(factory.paymentToken()), address(usdt));
     }
 
@@ -105,7 +105,7 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(token.totalSupply(), 1_000_000 ether);
         assertEq(token.balanceOf(creator), 1_000_000 ether);
         assertEq(usdt.balanceOf(creator), 98 ether);
-        assertEq(usdt.balanceOf(treasury), 2 ether);
+        assertEq(usdt.balanceOf(treasury), 5 ether);
         assertTrue(factory.isLaunchToken(tokenAddress));
         assertEq(factory.tokenCount(), 1);
         assertEq(factory.tokenAt(0), tokenAddress);
@@ -137,9 +137,9 @@ contract TokenFactoryUSDTTest is Test {
     }
 
     function testRejectsFeeIncreaseAboveUserMaximum() public {
-        factory.setCreationFee(3 ether);
+        factory.setCreationFee(6 ether);
         vm.prank(creator);
-        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, 3 ether, fee));
+        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, 6 ether, fee));
         factory.createToken("Example", "EXT", 100, 18, fee);
         assertEq(usdt.balanceOf(creator), 100 ether);
     }
@@ -158,7 +158,7 @@ contract TokenFactoryUSDTTest is Test {
     function testOnlyOwnerCanChangeFee() public {
         vm.prank(creator);
         vm.expectRevert();
-        factory.setCreationFee(2 ether);
+        factory.setCreationFee(6 ether);
     }
 
     function testOwnerCanChangeTreasury() public {
