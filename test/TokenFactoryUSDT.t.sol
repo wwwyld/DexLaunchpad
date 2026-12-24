@@ -170,6 +170,14 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.treasury(), treasury);
     }
 
+    function testRejectsFactoryAsOwner() public {
+        factory.transferOwnership(address(factory));
+        vm.prank(address(factory));
+        vm.expectRevert(TokenFactoryUSDT.OwnerCannotBeFactory.selector);
+        factory.acceptOwnership();
+        assertEq(factory.owner(), address(this));
+    }
+
     function testFuzzCreateTokenSupply(uint96 amount) public {
         vm.assume(amount > 0);
         vm.prank(creator);
