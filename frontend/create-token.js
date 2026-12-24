@@ -124,7 +124,7 @@ async function connectWallet() {
     await validateFactory();
     $("create-button").disabled = false;
     $("create-button").textContent = $("fee-method").value === "USDT" ? "创建代币并支付 2 USDT" : "创建代币并支付 0.00431 BNB";
-    status("链、Factory 版本、USDT 地址和收费金额检查通过。", "success");
+    status("链、Factory V2、USDT 地址及两种收费金额检查通过。", "success");
   } catch (e) {
     $("create-button").disabled = true;
     $("create-button").textContent = "发币服务暂不可用";
