@@ -62,7 +62,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
         } catch {
             revert InvalidPaymentToken();
         }
-        if (decimals_ != 18 || creationFee_ > MAX_CREATION_FEE) revert InvalidFee();
+        if (decimals_ != 18 || creationFee_ == 0 || creationFee_ > MAX_CREATION_FEE) revert InvalidFee();
 
         paymentToken = IERC20(paymentToken_);
         paymentTokenDecimals = decimals_;
@@ -122,7 +122,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     }
 
     function setCreationFee(uint256 newFee) external onlyOwner {
-        if (newFee > MAX_CREATION_FEE) revert InvalidFee();
+        if (newFee == 0 || newFee > MAX_CREATION_FEE) revert InvalidFee();
         emit CreationFeeUpdated(creationFee, newFee);
         creationFee = newFee;
     }
