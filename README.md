@@ -30,7 +30,7 @@ The repository also contains legacy and experimental Factory implementations. On
 ## Deployment checklist
 
 1. Confirm the BSC USDT token address and its 18 decimals on BNB Chain mainnet.
-2. Set `OWNER` to your regular BNB Chain wallet (EOA). The deployment script rejects contract-wallet owners; protect this wallet carefully because it controls Factory administration.
+2. Set `OWNER` to your regular BNB Chain wallet (EOA). The deployment script accepts a plain EOA or an EIP-7702 delegated EOA, and rejects ordinary contract-wallet owners; confirm any delegation is intentional and protect the signing key carefully because it controls Factory administration.
 3. Set `TREASURY` to a separate receiving address. Do not use the deployer key as the Factory owner.
 4. Use a dedicated deployment key with only enough BNB for deployment gas. Never commit private keys or .env files.
 5. Install dependencies and run the complete build/test suite.
@@ -51,7 +51,7 @@ forge script script/DeployTokenFactoryUSDT.s.sol:DeployTokenFactoryUSDT --rpc-ur
 ```
 
 Required environment variables:
-- `OWNER`: regular BNB Chain wallet address (EOA), not a contract wallet.
+- `OWNER`: regular BNB Chain wallet address (EOA), including a valid EIP-7702 delegated EOA; not an ordinary contract wallet.
 - `TREASURY`: separate USDT receiving address.
 - `DEPLOYER_PRIVATE_KEY`: deployment-only private key, stored locally and never committed.
 - `BSC_MAINNET_RPC_URL`: trusted BNB Chain mainnet RPC endpoint.
