@@ -20,12 +20,12 @@ The launchpad uses a newly deployed **dual-payment Factory** with USDT and nativ
 ## Contracts
 
 - `src/token/LaunchToken.sol`: fixed supply, configurable decimals (0–18), minted once to the creator. No mint authority, transfer tax, blacklist or pause switch.
-- `src/factory/TokenFactoryUSDT.sol`: USDT fee Factory. `FACTORY_VERSION() = 1`, `MAX_CREATION_FEE() = 2e18`, immutable USDT payment token, fixed 2 USDT and 0.00431 BNB payment paths, owner-controlled Treasury.
+- `src/factory/TokenFactoryUSDT.sol`: dual-payment Factory. `FACTORY_VERSION() = 1`, `MAX_CREATION_FEE() = 2e18`, immutable USDT payment token, fixed 2 USDT and 0.00431 BNB payment paths, owner-controlled Treasury.
 - `script/DeployTokenFactoryUSDT.s.sol`: BNB mainnet deployment script. Requires `OWNER`, `TREASURY`, and `DEPLOYER_PRIVATE_KEY`.
 - `frontend/config.js`: chain configuration and fail-closed Factory address.
 - `frontend/create-token.js`: wallet connection, USDT balance/allowance checks, fee/Treasury verification and post-deployment token verification.
 
-The repository also contains the legacy native-BNB Factory and experimental Factory implementations. They are not the selected frontend payment path. Do not configure an old Factory address in the live frontend.
+The repository also contains legacy and experimental Factory implementations. Only the new dual-payment Factory described above is intended for the live frontend. Do not configure an old Factory address.
 
 ## Deployment checklist
 
@@ -35,7 +35,7 @@ The repository also contains the legacy native-BNB Factory and experimental Fact
 4. Use a dedicated deployment key with only enough BNB for deployment gas. Never commit private keys or .env files.
 5. Install dependencies and run the complete build/test suite.
 6. Simulate the deployment, inspect constructor arguments, then deploy to chain ID 56.
-7. Verify the deployed source on BscScan and independently read `FACTORY_VERSION`, `MAX_CREATION_FEE`, `paymentToken`, `creationFee`, `treasury`, and `owner`.
+7. Verify the deployed source on BscScan and independently read `FACTORY_VERSION`, `MAX_CREATION_FEE`, `BNB_CREATION_FEE`, `paymentToken`, `creationFee`, `treasury`, and `owner`.
 8. Update `frontend/config.js` with the verified Factory address only after the checks pass.
 9. Test with a small wallet: test both payment paths; approve exactly 2 USDT for the USDT path, and verify the exact 0.00431 BNB payment for the BNB path. Verify the event, token supply, creator balance and Treasury's 2 USDT receipt.
 
