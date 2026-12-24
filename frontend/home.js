@@ -5,14 +5,14 @@
     /^0x[0-9a-fA-F]{40}$/.test(address) && !/^0x0{40}$/i.test(address);
   const copy = isConfigured
     ? {
-        title: "USDT Factory 地址已配置，等待钱包核验",
-        description: "连接钱包后会再次读取链上代码、版本、2 USDT 费率和收款金库。",
+        title: "双币支付 Factory 地址已配置，等待钱包核验",
+        description: "连接钱包后会再次读取链上代码、版本、2 USDT / 0.00431 BNB 固定费率和收款金库。",
         badge: "地址已配置 · 待链上核验",
-        stage: "USDT Factory 地址已配置 · 待链上核验"
+        stage: "双币支付 Factory 地址已配置 · 待链上核验"
       }
     : {
         title: "发币服务暂未开放",
-        description: "新版 USDT Factory 主网地址尚未部署并配置，当前不能创建代币。",
+        description: "新版 双币支付 Factory 主网地址尚未部署并配置，当前不能创建代币。",
         badge: "暂未开放",
         stage: "发币服务暂未开放"
       };
