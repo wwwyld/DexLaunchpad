@@ -4,13 +4,15 @@ BNB Smart Chain token launchpad with fixed-supply BEP-20 creation and PancakeSwa
 
 ## Selected payment model
 
-The launchpad uses a newly deployed **USDT-fee Factory**.
+The launchpad uses a newly deployed **dual-payment Factory** with USDT and native BNB fee options.
 
 - Network: BNB Smart Chain mainnet, chain ID 56.
-- Service fee: exactly **2 USDT** (BEP-20, 18 decimals).
+- USDT service fee: exactly **2 USDT** (BEP-20, 18 decimals).
+- Native BNB service fee: exactly **0.00431 BNB**, fixed in the contract using an approximate 2 USDT quote at the time selected. It does not automatically track the market price.
 - Payment token: Binance-Peg BSC-USD at `0x55d398326f99059fF775485246999027B3197955`.
-- Gas: paid separately in native BNB.
-- First use requires an ERC-20 approval transaction; the subsequent USDT fee transfer and token deployment occur atomically in one transaction.
+- Gas: paid separately in native BNB, including when the service fee itself is paid in BNB.
+- USDT payment requires an ERC-20 approval when allowance is insufficient; the subsequent USDT fee transfer and token deployment occur atomically in one transaction.
+- BNB payment requires no USDT approval. The exact native BNB fee is forwarded to Treasury and token deployment occurs in the same atomic transaction.
 - The Factory pins the payment token and fixed fee. It checks the actual amount received by Treasury, rejecting fee-on-transfer behavior.
 - The Factory snapshots and checks the expected Treasury in `createToken`, protecting users against a Treasury change between display and execution.
 - Factory ownership and Treasury are separate. Production ownership should be a properly configured multisig.
@@ -18,7 +20,7 @@ The launchpad uses a newly deployed **USDT-fee Factory**.
 ## Contracts
 
 - `src/token/LaunchToken.sol`: fixed supply, configurable decimals (0–18), minted once to the creator. No mint authority, transfer tax, blacklist or pause switch.
-- `src/factory/TokenFactoryUSDT.sol`: USDT fee Factory. `FACTORY_VERSION() = 1`, `MAX_CREATION_FEE() = 2e18`, immutable payment token and 2 USDT fee, owner-controlled Treasury.
+- `src/factory/TokenFactoryUSDT.sol`: USDT fee Factory. `FACTORY_VERSION() = 1`, `MAX_CREATION_FEE() = 2e18`, immutable USDT payment token, fixed 2 USDT and 0.00431 BNB payment paths, owner-controlled Treasury.
 - `script/DeployTokenFactoryUSDT.s.sol`: BNB mainnet deployment script. Requires `OWNER`, `TREASURY`, and `DEPLOYER_PRIVATE_KEY`.
 - `frontend/config.js`: chain configuration and fail-closed Factory address.
 - `frontend/create-token.js`: wallet connection, USDT balance/allowance checks, fee/Treasury verification and post-deployment token verification.
@@ -35,7 +37,7 @@ The repository also contains the legacy native-BNB Factory and experimental Fact
 6. Simulate the deployment, inspect constructor arguments, then deploy to chain ID 56.
 7. Verify the deployed source on BscScan and independently read `FACTORY_VERSION`, `MAX_CREATION_FEE`, `paymentToken`, `creationFee`, `treasury`, and `owner`.
 8. Update `frontend/config.js` with the verified Factory address only after the checks pass.
-9. Test with a small wallet: approve exactly 2 USDT, create a test token, verify the event, token supply, creator balance and Treasury's 2 USDT receipt.
+9. Test with a small wallet: test both payment paths; approve exactly 2 USDT for the USDT path, and verify the exact 0.00431 BNB payment for the BNB path. Verify the event, token supply, creator balance and Treasury's 2 USDT receipt.
 
 Example (use a local, untracked .env file; never paste secrets into GitHub):
 
@@ -57,7 +59,7 @@ Required environment variables:
 ## Security and release gates
 
 - Never enable the frontend with a zero, testnet, or unverified Factory address.
-- The frontend verifies chain ID, bytecode, version, fixed fee, payment-token address, Treasury and Owner before enabling the create button.
+- The frontend verifies chain ID, bytecode, version, both fixed fees, payment-token address, Treasury and Owner before enabling the create button.
 - The Factory rechecks fee and expected Treasury on-chain in the creation transaction.
 - The deployment script is mainnet-only and checks the owner multisig interface.
 - CI success is not a substitute for independent contract review, verified source, a multisig ownership check and a real-wallet end-to-end test.
