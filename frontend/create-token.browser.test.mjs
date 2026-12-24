@@ -50,6 +50,10 @@ try {
   assert.equal(await page.locator("#fee-method option").count(), 2);
   assert.equal(await page.locator("#fee-method option[value=\"USDT\"]").textContent(), "USDT · 2 USDT");
   assert.match(await page.locator("#fee-method option[value=\"BNB\"]").textContent(), /0\.00431 BNB/);
+  await page.locator("#fee-method").selectOption("BNB");
+  assert.equal(await page.locator("#create-button").textContent(), "创建代币并支付 0.00431 BNB");
+  await page.locator("#fee-method").selectOption("USDT");
+  assert.equal(await page.locator("#create-button").textContent(), "创建代币并支付 2 USDT");
   assert.equal(await page.locator("#create-button").isDisabled(), true);
   await page.locator("#connect-button").click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("尚未部署并配置"));
