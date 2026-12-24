@@ -304,6 +304,13 @@ async function addLiquidity(event) {
     status("授权完成。即将向 PancakeSwap V2 添加 " + tokenAmountText + " 枚代币 + " + bnbAmountText + " BNB，请在 OKX 确认第二笔交易。", "pending");
     const pairBefore = pairAddress === ethers.ZeroAddress ? null : new ethers.Contract(pairAddress, PAIR_ABI, provider);
     const lpBefore = pairBefore ? await pairBefore.balanceOf(account) : 0n;
+    // The LP balance read above is asynchronous too; make the final guard
+    // immediately before opening the wallet's transaction confirmation.
+    assertInputsUnchanged();
+    const [finalNetwork, finalAccount] = await Promise.all([provider.getNetwork(), signer.getAddress()]);
+    if (finalNetwork.chainId !== 56n || ethers.getAddress(finalAccount) !== account) {
+      throw new Error("最终提交前钱包网络或账户发生变化，已取消加池；请重新连接并检查");
+    }
     const tx = await router.addLiquidityETH(
       tokenAddress, tokenAmount, minToken, minBnb, account, deadline, { value: bnbAmount }
     );
