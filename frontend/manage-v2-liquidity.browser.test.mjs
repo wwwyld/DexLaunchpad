@@ -130,13 +130,19 @@ const mock = String.raw`
 async function setup(page, scenario = "success") {
   await page.route("https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm", route =>
     route.fulfill({ status: 200, contentType: "text/javascript", body: mock }));
-  await page.addInitScript(walletAddress => {
+  await page.addInitScript(({ walletAddress, testScenario }) => {
     window.ethereum = {
       request: async ({ method }) => method === "eth_requestAccounts" ? [walletAddress] : null,
       on: () => {}
     };
-    window.confirm = () => true;
-  }, wallet);
+    window.confirm = () => {
+      if (testScenario === "pool-shift-during-confirm" && window.__v2Mock) {
+        window.__v2Mock.reserveToken *= 2n;
+        window.__v2Mock.reserveWbnb *= 2n;
+      }
+      return true;
+    };
+  }, { walletAddress: wallet, testScenario: scenario });
   await page.goto("http://127.0.0.1:" + address.port + "/frontend/manage-v2-liquidity.html?scenario=" + scenario);
   await page.locator("#token-address").fill(token);
   await page.getByRole("button", { name: "连接钱包" }).click();
@@ -215,6 +221,26 @@ try {
   assert.ok(preapproved.reserveReads >= 3,
     "withdrawal must read reserves again immediately before submitting even with existing allowance");
   await preapprovedShift.close();
+
+  // A price move while the final confirmation dialog is open must be picked
+  // up by the final pre-submit refresh, not use stale minimum amounts.
+  const confirmShift = await browser.newPage();
+  await setup(confirmShift, "pool-shift-during-confirm");
+  await confirmShift.getByRole("button", { name: "读取 V2 LP 余额" }).click();
+  await confirmShift.locator("#withdraw-percent").selectOption("50");
+  await confirmShift.getByRole("button", { name: "授权并撤出流动性" }).click();
+  await confirmShift.getByText(/撤出成功/).waitFor();
+  const confirmShifted = await confirmShift.evaluate(() => ({
+    args: window.__v2Mock.calls[0],
+    reserveReads: window.__v2Mock.reserveReads
+  }));
+  assert.equal(confirmShifted.args[2], "99500000000000000000",
+    "minimum token amount must use reserves refreshed after final confirmation");
+  assert.equal(confirmShifted.args[3], "99500000000000000",
+    "minimum BNB amount must use reserves refreshed after final confirmation");
+  assert.ok(confirmShifted.reserveReads >= 4,
+    "final confirmation path must perform an additional Pair reserve read");
+  await confirmShift.close();
 
   const changedToken = await browser.newPage();
   await setup(changedToken, "token-change-during-approval");
