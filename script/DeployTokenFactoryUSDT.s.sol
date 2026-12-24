@@ -24,9 +24,7 @@ contract DeployTokenFactoryUSDT is Script {
         // Accept a plain EOA or an EIP-7702 delegated EOA (0xef0100 || delegate).
         bytes memory ownerCode = owner.code;
         bool ownerIsEoa = ownerCode.length == 0
-            || (
-                ownerCode.length == 23 && ownerCode[0] == 0xef && ownerCode[1] == 0x01 && ownerCode[2] == 0x00
-            );
+            || (ownerCode.length == 23 && ownerCode[0] == 0xef && ownerCode[1] == 0x01 && ownerCode[2] == 0x00);
         require(ownerIsEoa, "OWNER_MUST_BE_EOA_OR_7702");
 
         require(IERC20Metadata(BSC_USDT).decimals() == 18, "UNEXPECTED_USDT_DECIMALS");
