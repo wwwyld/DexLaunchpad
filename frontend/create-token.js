@@ -92,12 +92,14 @@ async function validateFactory() {
   if (usdtCode === "0x") throw new Error("配置的 BSC USDT 地址没有合约代码，拒绝收款");
   factory = new ethers.Contract(address, FACTORY_ABI, signer);
   paymentToken = new ethers.Contract(cfg.usdtAddress, ERC20_ABI, signer);
-  const [version, onchainPaymentToken, onchainDecimals, symbol] = await Promise.all([
+  const [version, onchainPaymentToken, onchainDecimals, symbol, liveFee] = await Promise.all([
     factory.FACTORY_VERSION(),
     factory.paymentToken(),
     paymentToken.decimals(),
-    paymentToken.symbol()
+    paymentToken.symbol(),
+    factory.creationFee()
   ]);
+  $("creation-fee").textContent = ethers.formatUnits(liveFee, cfg.usdtDecimals) + " USDT（BNB Gas 另计）";
   if (BigInt(version) !== 1n) throw new Error("Factory 版本不兼容，已阻止发币");
   if (onchainPaymentToken.toLowerCase() !== cfg.usdtAddress.toLowerCase()) {
     throw new Error("Factory 收款币种与官网配置不一致，已阻止付款");
