@@ -1,44 +1,51 @@
 # DexLaunchpad
 
-A BNB Smart Chain token launchpad. The current client milestone focuses on transparent fixed-supply token creation with a 5 BSC-USDT service fee.
+BNB Smart Chain token launchpad with fixed-supply BEP-20 creation and PancakeSwap V2 liquidity tools.
 
-## Current launch-fee implementation
+## Current payment model
+
+The launchpad uses the legacy **native BNB fee Factory (TokenFactory V2)**, not the USDT-payment Factory.
 
 - Network: BNB Smart Chain mainnet, chain ID 56.
-- Payment asset: BEP-20 Binance-Peg USDT at `0x55d398326f99059fF775485246999027B3197955`.
-- Payment-token decimals: 18 on this BSC contract. One USDT is `1000000000000000000` base units.
-- Service fee: 5 USDT by default; the owner may lower it, but the on-chain maximum is fixed at 5 USDT.
-- BNB Gas: paid separately by the customer.
-- First use requires an ERC-20 approval transaction. Approval does not transfer USDT.
-- The subsequent factory call transfers the exact current fee to Treasury and deploys the fixed-supply token in the same transaction. If token deployment fails, the entire transaction including the USDT transfer reverts.
-- The frontend checks chain ID, factory bytecode/version, configured payment-token address, USDT symbol/decimals, balance and allowance. It displays the fee and transaction links.
-- No factory address is currently configured in the checked-in frontend config. The page intentionally blocks paid creation until a new TokenFactoryUSDT is deployed, verified, and its address is committed to `frontend/config.js`.
+- Service fee: read from the existing Factory's on-chain `creationFee()`; paid in native BNB.
+- Gas: paid separately in BNB.
+- The BNB fee and token deployment occur in one transaction. If token deployment fails, the fee transfer reverts with the transaction.
+- The Factory's on-chain maximum fee is 1 BNB (`MAX_CREATION_FEE = 1 ether`).
+- The frontend passes the fee it just read as `maxFee`; if the owner raises the fee before execution, the contract rejects the transaction.
+- No ERC-20 approval is required for the BNB fee flow.
 
-The address above is Binance-Peg BSC USDT (commonly labelled BSC-USD by explorers), not native BNB and not USDT on Ethereum or Tron. Always verify the full token address and chain before approving.
+**Do not deploy a new Factory just to change the payment asset.** Reuse the existing BNB Factory if its BSC mainnet address, bytecode, version, owner, treasury and fee have been independently verified. The checked-in frontend configuration intentionally remains fail-closed until that exact address is confirmed and configured. A testnet address must never be used on mainnet.
+
+The BNB Factory contract does not accept an expected-treasury parameter in `createToken`. The frontend rechecks the Treasury immediately before submission, but an authorized owner could still change Treasury between the check and transaction execution. Users must verify the displayed Treasury and transaction simulation before signing.
 
 ## Contracts
 
 - `src/token/LaunchToken.sol`: fixed supply, configurable decimals (0–18), minted once to the creator. No mint authority, transfer tax, blacklist or pause switch.
-- `src/factory/TokenFactoryUSDT.sol`: USDT-denominated fee factory. The payment token is immutable, requires 18 decimals, and fee-on-transfer payment tokens are rejected by exact-received-amount validation. Owner and Treasury must differ. Ownership transfer uses Ownable2Step.
-- `src/factory/TokenFactory.sol`: legacy native-BNB fee factory retained for compatibility; the current frontend does not call it.
-- `script/DeployTokenFactoryUSDT.s.sol`: BSC-mainnet-only deployment script for the USDT fee factory.
-- `frontend/config.js`: single source of truth for BSC mainnet, USDT, fee display and factory address.
-- `frontend/create-token.js`: customer wallet connection, USDT approval, payment, deployment and on-chain result verification.
+- `src/factory/TokenFactory.sol`: native-BNB fee Factory V2. It validates token parameters, enforces the 1 BNB maximum fee, deploys LaunchToken, records it and forwards the exact BNB fee to Treasury.
+- `src/factory/TokenFactoryUSDT.sol`: experimental USDT-payment variant retained in the PR for reference; it is not the selected payment path and must not be configured in the live frontend.
+- `script/DeployTokenFactory.s.sol`: legacy BNB Factory deployment script. Do not run it if the existing mainnet Factory is being reused.
+- `frontend/config.js`: BSC mainnet configuration and fail-closed Factory address.
+- `frontend/create-token.js`: wallet connection, BNB fee validation, transaction submission and on-chain token result verification.
+- `frontend/manage-v2-liquidity.js`: PancakeSwap V2 LP position lookup and withdrawal.
 
-## Deployment (BSC mainnet)
+## Reusing the existing BNB Factory
 
-Use a dedicated deployer key and a Safe-compatible owner multisig with threshold at least 2. Treasury must be a different address. Never commit private keys or put them in GitHub Pages. The deployment script rejects an EOA owner; the workflow also requires the deployer key to be different from the Safe owner.
+Before setting `factoryAddress` in `frontend/config.js`, verify the existing deployment on BscScan or directly through a trusted BSC RPC:
 
-For local deployment, set:
-- `OWNER`: Safe owner contract address (must expose `getThreshold()` and `getOwners()`, with threshold >= 2).
-- `TREASURY`: fee receiving address; must differ from owner.
-- `CREATION_FEE_WEI`: defaults to `5000000000000000000` (5 BSC USDT); the contract hard cap is 5 USDT.
-- `DEPLOYER_PRIVATE_KEY`: dedicated deployer key, stored only in a local untracked environment.
-- `BSC_RPC_URL`: trusted BNB Smart Chain mainnet RPC.
+1. Chain ID is 56 and the address has contract bytecode.
+2. `FACTORY_VERSION()` returns 2.
+3. `MAX_CREATION_FEE()` returns `1000000000000000000` (1 BNB).
+4. `creationFee()` is the intended non-zero BNB fee and does not exceed the maximum.
+5. `owner()` and `treasury()` are the intended distinct addresses.
+6. The verified source/bytecode matches `src/factory/TokenFactory.sol` at the deployed version.
+7. A read-only call or simulation of `createToken` confirms the expected fee and token parameters.
 
-The GitHub Actions deployment workflow uses repository variables `FACTORY_OWNER_SAFE` and `FACTORY_TREASURY`, plus secrets `DEPLOYER_PRIVATE_KEY` and `BSC_MAINNET_RPC_URL`. Its manual trigger defaults to `NO`; a real deployment requires explicitly selecting `YES`. It deploys `TokenFactoryUSDT` at a fixed 5 USDT fee and verifies the deployed payment token, decimals, fee cap, owner, treasury and version. Do not configure these variables/secrets until the Safe and treasury addresses have been independently verified.
+Only after all checks pass should the exact existing Factory address be committed to `frontend/config.js`. Do not copy the old BSC testnet Factory address into mainnet config.
 
-Install dependencies and test:
+## Build and test
+
+Requires Foundry, Node.js and npm.
+
 ```bash
 forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
 forge install foundry-rs/forge-std@v1.9.6 --no-commit
@@ -46,25 +53,18 @@ forge build
 forge test -vvv
 ```
 
-Deploy:
-```bash
-forge script script/DeployTokenFactoryUSDT.s.sol:DeployTokenFactoryUSDT --rpc-url "$BSC_RPC_URL" --broadcast
-```
+Frontend CI runs JavaScript syntax checks, page/link validation and Playwright browser safety tests.
 
-After deployment, independently verify on BscScan:
-1. Factory source and constructor parameters.
-2. `paymentToken()` equals the BSC USDT address above.
-3. `paymentTokenDecimals()` equals 18.
-4. `creationFee()` equals `5e18`.
-5. `treasury()` and `owner()` are the intended distinct addresses.
-6. `FACTORY_VERSION()` equals 1.
+## Liquidity status
 
-Only after those checks, replace `factoryAddress` in `frontend/config.js` with the deployed address and publish the Pages build. Do not enable the frontend with a placeholder or an unverified address.
+PancakeSwap V2 LP tokens are ERC-20 tokens. They are not Uniswap V4 position NFTs. The V2 management page reads the pair, reserves, LP balance and estimates withdrawal amounts. It revalidates wallet, network, pair, LP balance, allowance and reserves before submission. The displayed post-withdrawal wallet balance delta is an estimate and can be affected by concurrent transfers, rebasing or reflection tokens.
 
-## Liquidity architecture status
+Fee-on-transfer, rebasing, blacklist-restricted or otherwise non-standard tokens are not guaranteed to work with the standard V2 remove-liquidity flow.
 
-The repository currently contains both PancakeSwap V2 pool creation and a V4 LP-NFT management page. These are different liquidity systems and their LP assets are not interchangeable. The V4 management page remains gated until a verified V4 deployment is configured. Do not advertise V2 LP tokens as V4 NFTs or enable V4 management without matching deployment addresses and end-to-end tests.
+## Release status
 
-## CI
-
-GitHub Actions runs Foundry build/format/tests and frontend syntax/browser safety checks. A green CI run validates code in the repository; it does not replace mainnet deployment verification, wallet testing, or an independent smart-contract audit.
+- Pull request #9 remains Open + Draft and is not merged.
+- No Factory address is currently enabled in the checked-in frontend config.
+- No mainnet transaction is triggered by CI.
+- No new Factory deployment, PR merge or real-funds operation is authorized by this change.
+- CI success is not a substitute for verifying the existing mainnet deployment and completing a real-wallet end-to-end test.
