@@ -29,6 +29,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
 
     error InvalidAddress();
     error OwnerTreasuryMustDiffer();
+    error TreasuryCannotBeFactory();
     error InvalidPaymentToken();
     error InvalidFee();
     error FeeExceedsMax(uint256 currentFee, uint256 maxFee);
@@ -51,6 +52,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
             revert InvalidAddress();
         }
         if (treasury_ == initialOwner_) revert OwnerTreasuryMustDiffer();
+        if (treasury_ == address(this)) revert TreasuryCannotBeFactory();
         if (paymentToken_.code.length == 0) revert InvalidPaymentToken();
 
         uint8 decimals_;
@@ -106,6 +108,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
 
     function setTreasury(address payable newTreasury) external onlyOwner {
         if (newTreasury == address(0)) revert InvalidAddress();
+        if (newTreasury == address(this)) revert TreasuryCannotBeFactory();
         if (newTreasury == owner()) revert OwnerTreasuryMustDiffer();
         emit TreasuryUpdated(treasury, newTreasury);
         treasury = newTreasury;
