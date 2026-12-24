@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#07110f">
-  <title>DexLaunchpad · BSC 主网部署 V2 工厂</title>
+  <title>DexLaunchpad · Factory 部署说明</title>
   <link rel="stylesheet" href="./create-token.css">
   <link rel="stylesheet" href="./deploy-factory.css">
   <script src="./config.js"></script>
@@ -21,13 +21,13 @@
       </nav>
     </header>
     <section class="hero">
-      <p class="eyebrow"><span></span> MAINNET INFRASTRUCTURE / V2</p>
-      <h1>用钱包部署工厂，<em>不再使用私钥 Secret。</em></h1>
-      <p class="subtitle">沿用 PIPU 的 OKX App 钱包签名流程：浏览器读取编译产物，钱包签署部署交易，页面等待回执并核验链上状态。</p>
+      <p class="eyebrow"><span></span> MAINNET INFRASTRUCTURE</p>
+      <h1>管理员部署说明，<em>客户无需进入此页面。</em></h1>
+      <p class="subtitle">新版 1 USDT 收费 Factory 由管理员通过 Foundry 部署。此旧版浏览器部署入口已停用，避免误部署收取 BNB 的旧合约。</p>
     </section>
     <section class="panel">
       <div class="panel-heading">
-        <div><span class="panel-kicker">BSC MAINNET DEPLOYMENT</span><h2>部署 TokenFactory V2</h2><p>只允许 Chain ID 56。部署交易由连接的钱包亲自签名。</p></div>
+        <div><span class="panel-kicker">BSC MAINNET DEPLOYMENT</span><h2>部署 USDT 收费 Factory</h2><p>仅管理员操作。部署脚本会校验 BSC 主网与 USDT 合约。</p></div>
         <span class="step">MAINNET</span>
       </div>
       <div class="deploy-form">
@@ -40,7 +40,7 @@
         <div class="fee-row"><span>Gas 估算</span><strong id="gas-estimate">等待估算</strong></div>
         <button class="primary" id="deploy-button" type="button" disabled>连接管理钱包后部署 V2 工厂</button>
       </div>
-      <div id="deploy-status" class="status" role="status" aria-live="polite">请使用 OKX 钱包 连接管理钱包。页面不会索取私钥或助记词。</div>
+      <div id="deploy-status" class="status" role="status" aria-live="polite">旧版部署页已停用，请按 README 中的 TokenFactoryUSDT Foundry 部署步骤操作。</div>
       <div id="deploy-result" class="result" hidden></div>
     </section>
     <section class="notice">
