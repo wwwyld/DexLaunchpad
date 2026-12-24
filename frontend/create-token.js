@@ -10,7 +10,7 @@ const FACTORY_ABI = [
   "function paymentToken() view returns (address)",
   "function createToken(string name,string symbol,uint256 wholeTokenSupply,uint8 decimals,uint256 maxFee) returns (address)",
   "function isLaunchToken(address token) view returns (bool)",
-  "event TokenCreated(address indexed token,address indexed creator,string name,string symbol,uint256 wholeTokenSupply,uint8 decimals,address indexed paymentToken,uint256 creationFee)"
+  "event TokenCreated(address indexed token,address indexed creator,address indexed paymentToken,uint256 creationFee)"
 ];
 const ERC20_ABI = [
   "function name() view returns (string)",
