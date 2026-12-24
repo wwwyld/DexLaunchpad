@@ -29,7 +29,7 @@ const wbnb = "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c";
 const router = "0x10ED43C718714eb63d5aA57B78B54704E256024E";
 const factory = "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73";
 
-const mock = String.raw\`
+const mock = String.raw`
   const wallet = "WALLET_PLACEHOLDER", token = "TOKEN_PLACEHOLDER", pairAddress = "PAIR_PLACEHOLDER";
   const wbnb = "WBNB_PLACEHOLDER", routerAddress = "ROUTER_PLACEHOLDER", factoryAddress = "FACTORY_PLACEHOLDER";
   const scenario = new URLSearchParams(location.search).get("scenario") || "success";
@@ -99,7 +99,7 @@ const mock = String.raw\`
       }
     }
   };
-\`.replaceAll("WALLET_PLACEHOLDER", wallet).replaceAll("TOKEN_PLACEHOLDER", token)
+`.replaceAll("WALLET_PLACEHOLDER", wallet).replaceAll("TOKEN_PLACEHOLDER", token)
  .replaceAll("PAIR_PLACEHOLDER", pairAddress).replaceAll("WBNB_PLACEHOLDER", wbnb)
  .replaceAll("ROUTER_PLACEHOLDER", router).replaceAll("FACTORY_PLACEHOLDER", factory);
 
