@@ -11,7 +11,7 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   // Binance-Peg BSC USDT (BEP-20), 18 decimals. Verify on-chain before deployment.
   usdtAddress: "0x55d398326f99059fF775485246999027B3197955",
   usdtDecimals: 18,
-  creationFee: "2000000000000000000",
+  creationFee: "5000000000000000000",
   // Set only after TokenFactoryUSDT is deployed and independently verified on BSC mainnet.
   factoryAddress: ZERO_ADDRESS
 });
