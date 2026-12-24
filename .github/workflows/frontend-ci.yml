@@ -119,6 +119,9 @@ jobs:
           npm install --no-save playwright@1.52.0
           npx playwright install --with-deps chromium
 
+      - name: Run token launch browser safety tests
+        run: node frontend/create-token.browser.test.mjs
+
       - name: Run liquidity browser safety tests
         run: |
           node frontend/create-liquidity.browser.test.mjs
