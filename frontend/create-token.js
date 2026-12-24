@@ -158,7 +158,15 @@ async function createToken(event) {
     }
     const allowance = await paymentToken.allowance(account, factoryAddress);
     if (allowance < fee) {
-      status("需要先授权 Factory 使用本次 1 USDT 服务费。请在钱包中确认 USDT 授权；授权本身不转走 USDT。", "pending");
+      // Some USDT implementations require allowance to be reset to zero before
+      // changing a non-zero allowance to a different non-zero amount.
+      if (allowance > 0n) {
+        status("USDT 当前存在不足额授权，先将授权额度清零。此操作不会转走 USDT。", "pending");
+        const resetTx = await paymentToken.approve(factoryAddress, 0n);
+        const resetReceipt = await resetTx.wait();
+        if (!resetReceipt || resetReceipt.status !== 1) throw new Error("USDT 授权清零未成功确认");
+      }
+      status("需要授权 Factory 使用本次发币服务费。授权本身不转走 USDT。", "pending");
       const approveTx = await paymentToken.approve(factoryAddress, fee);
       status("USDT 授权交易已提交，等待 BSC 确认…", "pending");
       const approveReceipt = await approveTx.wait();
