@@ -69,8 +69,7 @@ contract TokenFactoryUSDTTest is Test {
 
     function testRejectsFeeOnTransferPaymentTokenAndRollsBack() public {
         MockFeeOnTransferUSDT taxedUsdt = new MockFeeOnTransferUSDT();
-        TokenFactoryUSDT taxedFactory =
-            new TokenFactoryUSDT(address(this), payable(treasury), address(taxedUsdt), fee);
+        TokenFactoryUSDT taxedFactory = new TokenFactoryUSDT(address(this), payable(treasury), address(taxedUsdt), fee);
         taxedUsdt.mint(creator, 100 ether);
         vm.prank(creator);
         taxedUsdt.approve(address(taxedFactory), fee);
