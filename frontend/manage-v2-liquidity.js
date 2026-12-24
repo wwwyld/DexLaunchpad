@@ -9,7 +9,8 @@ const $ = id => document.getElementById(id);
 const TOKEN_ABI = [
   "function name() view returns (string)",
   "function symbol() view returns (string)",
-  "function decimals() view returns (uint8)"
+  "function decimals() view returns (uint8)",
+  "function balanceOf(address) view returns (uint256)"
 ];
 const FACTORY_ABI = ["function getPair(address,address) view returns (address)"];
 const PAIR_ABI = [
@@ -166,13 +167,28 @@ async function withdraw() {
       throw new Error("LP 授权已完成，但剩余 BNB 不足以安全提交撤出交易。不要重复授权。");
     }
     if(!window.confirm("确认撤出 "+percent+"% 流动性？LP 将被销毁，Token 和 BNB 返回当前钱包。")) return;
+    const tokenReader=new ethers.Contract(fresh.tokenAddress,TOKEN_ABI,provider);
+    const [tokenBalanceBefore,bnbBalanceBefore]=await Promise.all([
+      tokenReader.balanceOf(account),provider.getBalance(account)
+    ]);
     status("请在钱包确认撤出交易。","pending");
     const tx=await router.removeLiquidityETH(fresh.tokenAddress,lpAmount,minToken,minBnb,account,deadline);
     status("撤出交易已提交："+tx.hash+"，等待链上确认。","pending");
     const receipt=await tx.wait();
     if(!receipt||receipt.status!==1) throw new Error("撤出交易未成功确认");
+    const [tokenBalanceAfter,bnbBalanceAfter]=await Promise.all([
+      tokenReader.balanceOf(account),provider.getBalance(account)
+    ]);
+    const effectiveGasPrice=receipt.gasPrice??tx.gasPrice??gasPrice;
+    const gasCost=receipt.gasUsed*effectiveGasPrice;
+    const receivedToken=tokenBalanceAfter>=tokenBalanceBefore?tokenBalanceAfter-tokenBalanceBefore:null;
+    const nativeDelta=bnbBalanceAfter-bnbBalanceBefore+gasCost;
+    const receivedBnb=nativeDelta>=0n?nativeDelta:null;
     await readPositionAfterWithdraw(fresh.tokenAddress);
-    status("撤出成功！Token 和 BNB 已返回当前钱包。交易："+tx.hash,"success");
+    const receivedText=receivedToken===null||receivedBnb===null
+      ?"交易已成功，但钱包余额同时发生其他变化，无法准确拆分本次到账金额。"
+      :"本次实际到账："+ethers.formatUnits(receivedToken,fresh.decimals)+" "+fresh.symbol+" + "+ethers.formatEther(receivedBnb)+" BNB（已扣除本次 Gas 成本影响）。";
+    status("撤出成功！"+receivedText+" 交易："+tx.hash,"success");
   } catch(e) {
     status(e?.shortMessage||e?.reason||e?.message||"撤出失败","error");
   } finally {
