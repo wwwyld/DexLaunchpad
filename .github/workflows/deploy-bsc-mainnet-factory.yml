@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       owner:
-        description: "Safe-compatible multisig Owner address (threshold >= 2)"
+        description: "Regular wallet (EOA) Factory Owner address"
         required: true
         type: string
       treasury:
