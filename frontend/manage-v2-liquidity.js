@@ -98,7 +98,7 @@ function renderPosition() {
     ["V2 Pair",p.pairAddress],
     ["钱包 LP 余额",ethers.formatEther(p.lpBalance)],
     ["LP 总供应量",ethers.formatEther(p.totalSupply)],
-    ["当前份额",((p.lpBalance*10000n/p.totalSupply)/100).toFixed(2)+"%"],
+    ["当前份额",(p.lpBalance*10000n/p.totalSupply/100n).toString()+"."+((p.lpBalance*10000n/p.totalSupply)%100n).toString().padStart(2,"0")+"%"],
     ["按当前储备可赎回",ethers.formatUnits(p.amountToken,p.decimals)+" "+p.symbol+" + "+ethers.formatEther(p.amountBnb)+" BNB"],
     ["LP Router 授权",ethers.formatEther(p.lpAllowance)+" LP"]
   ];
@@ -124,7 +124,7 @@ async function withdraw() {
   try {
     if(!signer) await connect();
     await ensureBsc();
-    const fresh=await readPosition();
+    let fresh=await readPosition();
     const percent=Number($("withdraw-percent").value);
     if(!Number.isInteger(percent)||percent<1||percent>100) throw new Error("撤出比例必须在 1% 到 100% 之间");
     const lpAmount=fresh.lpBalance*BigInt(percent)/100n;
@@ -147,6 +147,11 @@ async function withdraw() {
       const approveTx=await pair.approve(ROUTER_ADDRESS,lpAmount);
       const approveReceipt=await approveTx.wait();
       if(!approveReceipt||approveReceipt.status!==1) throw new Error("LP 授权交易失败");
+      // Approval may take time; refresh reserves and LP balance before calculating the actual withdrawal.
+      fresh=await readPosition();
+      if(fresh.lpBalance<lpAmount) throw new Error("授权期间 LP 余额发生变化，请重新读取后再撤出");
+      allowance=await pair.allowance(account,ROUTER_ADDRESS);
+      if(allowance<lpAmount) throw new Error("授权额度未达到本次撤出数量，请重新读取并授权");
     }
     const deadline=Math.floor(Date.now()/1000)+10*60;
     const gas=await router.removeLiquidityETH.estimateGas(
