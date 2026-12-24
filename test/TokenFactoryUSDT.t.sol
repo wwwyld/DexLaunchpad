@@ -58,7 +58,7 @@ contract TokenFactoryUSDTTest is Test {
     function testDeploymentFailureRollsBackUSDTTransferAndAllowance() public {
         vm.prank(creator);
         vm.expectRevert();
-        factory.createToken("", "BAD", 100, 18, fee);
+        factory.createToken("Overflow", "OVF", type(uint256).max, 1, fee);
         assertEq(usdt.balanceOf(creator), 100 ether);
         assertEq(usdt.balanceOf(treasury), 0);
         assertEq(usdt.allowance(creator, address(factory)), type(uint256).max);
