@@ -28,6 +28,7 @@ const ROUTER_ABI = [
   "function removeLiquidityETH(address,uint256,uint256,uint256,address,uint256) returns (uint256,uint256)"
 ];
 let provider, signer, account, position;
+let withdrawing = false;
 
 function status(message, kind = "") {
   $("status").textContent = message;
@@ -108,7 +109,7 @@ function renderPosition() {
     strong.textContent=label+"："; row.append(strong,document.createTextNode(value)); $("position-details").append(row);
   }
   $("position-details").hidden=false;
-  $("withdraw-button").disabled=false;
+  $("withdraw-button").disabled=withdrawing;
   updatePreview();
 }
 function updatePreview() {
@@ -121,7 +122,12 @@ function updatePreview() {
   $("withdraw-preview").textContent=ethers.formatUnits(token,position.decimals)+" "+position.symbol+" + "+ethers.formatEther(bnb)+" BNB";
 }
 async function withdraw() {
+  if (withdrawing) return;
+  withdrawing = true;
   $("withdraw-button").disabled=true;
+  $("load-button").disabled=true;
+  $("token-address").disabled=true;
+  $("withdraw-percent").disabled=true;
   try {
     if(!signer) await connect();
     await ensureBsc();
@@ -208,6 +214,10 @@ async function withdraw() {
   } catch(e) {
     status(e?.shortMessage||e?.reason||e?.message||"撤出失败","error");
   } finally {
+    withdrawing = false;
+    $("token-address").disabled=false;
+    $("withdraw-percent").disabled=false;
+    $("load-button").disabled=!signer;
     $("withdraw-button").disabled=!position;
   }
 }
