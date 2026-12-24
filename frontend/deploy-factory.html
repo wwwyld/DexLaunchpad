@@ -17,19 +17,19 @@
     <section class="hero">
       <p class="eyebrow"><span></span> ADMINISTRATOR ONLY</p>
       <h1>Factory 部署，<em>由管理员安全完成。</em></h1>
-      <p class="subtitle">旧版浏览器部署入口已经停用。它会部署收取 BNB 的旧 Factory，与当前 1 BSC USDT 收费方案不兼容。</p>
+      <p class="subtitle">本项目当前选择继续使用原有 BNB 收费 Factory，不为切换收费币种重新部署。此页面不提供部署操作。</p>
     </section>
     <section class="panel">
       <div class="panel-heading">
-        <div><span class="panel-kicker">BSC MAINNET · CHAIN ID 56</span><h2>新版 USDT 收费 Factory</h2><p>管理员必须使用仓库中的 Foundry 脚本部署，不应在公开网页中暴露部署密钥。</p></div>
+        <div><span class="panel-kicker">BSC MAINNET · CHAIN ID 56</span><h2>复用现有 BNB 收费 Factory</h2><p>先核对原 Factory 主网地址、合约版本、Owner、Treasury 和链上费率，再配置前端。不要在此页面发起新部署。</p></div>
       </div>
       <div class="notice">
         <span class="notice-icon">!</span>
-        <div><strong>当前不接受客户付款</strong><p>新版 Factory 部署并核验完成前，官网发币按钮保持关闭。不会因连接钱包或点击按钮而扣款。</p></div>
+        <div><strong>当前发币入口保持关闭</strong><p>仓库尚未记录已核验的 BNB Factory 主网地址。地址确认并写入配置前，不会提交发币交易或收取费用。</p></div>
       </div>
       <div class="notice secondary-notice">
         <span class="notice-icon">i</span>
-        <div><strong>管理员操作步骤</strong><p>阅读仓库 README 的 Deployment（BSC mainnet）章节，使用 script/DeployTokenFactoryUSDT.s.sol 部署；核对 USDT 地址、18 位精度、1 USDT 费率、Owner 和 Treasury 后，再更新 frontend/config.js。</p></div>
+        <div><strong>管理员核验步骤</strong><p>从原部署记录或 BscScan 找到已部署的 BNB Factory 地址；核对 Chain ID 56、合约代码、FACTORY_VERSION=2、MAX_CREATION_FEE=1 BNB、creationFee、Owner 和 Treasury。确认匹配后，将原地址写入 frontend/config.js。不要运行部署脚本。</p></div>
       </div>
       <p><a href="https://github.com/yuanlongdong/DexLaunchpad/blob/main/README.md">查看部署文档 ↗</a></p>
     </section>
