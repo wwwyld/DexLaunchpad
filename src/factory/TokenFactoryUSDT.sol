@@ -38,7 +38,9 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     error TreasuryCannotCreate();
     error InvalidTokenParameters();
 
-    event TokenCreated(address indexed token, address indexed creator, address indexed paymentToken, uint256 creationFee);
+    event TokenCreated(
+        address indexed token, address indexed creator, address indexed paymentToken, uint256 creationFee
+    );
     event TreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
     event CreationFeeUpdated(uint256 oldFee, uint256 newFee);
 
