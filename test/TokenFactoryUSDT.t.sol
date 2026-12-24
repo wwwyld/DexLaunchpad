@@ -225,6 +225,12 @@ contract TokenFactoryUSDTTest is Test {
         deployer.deploy(predictedFactory, payable(treasury), address(usdt), fee);
     }
 
+    function testRejectsOwnershipRenunciation() public {
+        vm.expectRevert(TokenFactoryUSDT.InvalidAddress.selector);
+        factory.renounceOwnership();
+        assertEq(factory.owner(), address(this));
+    }
+
     function testRejectsFactoryAsOwner() public {
         factory.transferOwnership(address(factory));
         vm.prank(address(factory));
