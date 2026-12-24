@@ -8,6 +8,7 @@ import {LaunchToken} from "../src/token/LaunchToken.sol";
 
 contract MockBscUSDT is ERC20 {
     constructor() ERC20("Tether USD", "USDT") {}
+
     function decimals() public pure override returns (uint8) {
         return 18;
     }
