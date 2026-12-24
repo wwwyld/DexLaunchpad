@@ -10,5 +10,5 @@ if (deployButton) {
 if (connectButton) connectButton.disabled = true;
 if (status) {
   status.dataset.kind = "pending";
-  status.textContent = "新版 USDT Factory 使用固定 2 USDT 收费。请先准备 Safe 兼容多签 Owner、独立 Treasury 和部署钱包；部署后完成链上核验，再配置官网 Factory 地址。";
+  status.textContent = "新版双币支付 Factory V2 支持固定 2 USDT 或 0.00431 BNB 收费。请先准备 Safe 兼容多签 Owner、独立 Treasury 和部署钱包；部署后完成链上核验，再配置官网 Factory 地址。";
 }
