@@ -301,9 +301,7 @@ contract TokenFactoryUSDTTest is Test {
 
         vm.prank(creator);
         vm.expectRevert(TokenFactoryUSDT.NativeFeeTransferFailed.selector);
-        factory.createTokenWithBNB{value: bnbFee}(
-            "BNB Token", "BNBT", 1_000, 18, address(rejectingTreasury)
-        );
+        factory.createTokenWithBNB{value: bnbFee}("BNB Token", "BNBT", 1_000, 18, address(rejectingTreasury));
 
         assertEq(creator.balance, creatorBefore);
         assertEq(address(rejectingTreasury).balance, 0);
