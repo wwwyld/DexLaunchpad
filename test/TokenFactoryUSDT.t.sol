@@ -159,11 +159,16 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.tokenCount(), 0);
     }
 
-    function testRejectsFeeIncreaseAboveUserMaximum() public {
+    function testCreationFeeCannotExceedAdvertisedFiveUsdtCap() public {
+        vm.expectRevert(TokenFactoryUSDT.InvalidFee.selector);
         factory.setCreationFee(6 ether);
+        assertEq(factory.creationFee(), 5 ether);
+    }
+
+    function testRejectsFeeAboveUserConfirmedMaximum() public {
         vm.prank(creator);
-        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, 6 ether, fee));
-        factory.createToken("Example", "EXT", 100, 18, fee, treasury);
+        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, fee, 4 ether));
+        factory.createToken("Example", "EXT", 100, 18, 4 ether, treasury);
         assertEq(usdt.balanceOf(creator), 100 ether);
     }
 
