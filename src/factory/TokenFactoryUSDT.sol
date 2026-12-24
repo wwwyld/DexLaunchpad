@@ -120,8 +120,9 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     }
 
     function _transferOwnership(address newOwner) internal override {
+        if (newOwner == address(0)) revert InvalidAddress();
         if (newOwner == address(this)) revert OwnerCannotBeFactory();
-        if (newOwner != address(0) && newOwner == treasury) revert OwnerTreasuryMustDiffer();
+        if (newOwner == treasury) revert OwnerTreasuryMustDiffer();
         super._transferOwnership(newOwner);
     }
 
