@@ -129,8 +129,8 @@ async function withdraw() {
     if(!Number.isInteger(percent)||percent<1||percent>100) throw new Error("撤出比例必须在 1% 到 100% 之间");
     const lpAmount=fresh.lpBalance*BigInt(percent)/100n;
     if(lpAmount<=0n) throw new Error("本次撤出的 LP 数量为零，请提高撤出比例");
-    const minToken=fresh.amountToken*BigInt(percent)/100n*BigInt(10000-SLIPPAGE_BPS)/10000n;
-    const minBnb=fresh.amountBnb*BigInt(percent)/100n*BigInt(10000-SLIPPAGE_BPS)/10000n;
+    let minToken=fresh.amountToken*BigInt(percent)/100n*BigInt(10000-SLIPPAGE_BPS)/10000n;
+    let minBnb=fresh.amountBnb*BigInt(percent)/100n*BigInt(10000-SLIPPAGE_BPS)/10000n;
     if(minToken<=0n||minBnb<=0n) throw new Error("预计收回金额过小，无法建立有效滑点保护");
     const pair=new ethers.Contract(fresh.pairAddress,PAIR_ABI,signer);
     const router=new ethers.Contract(ROUTER_ADDRESS,ROUTER_ABI,signer);
@@ -152,6 +152,9 @@ async function withdraw() {
       if(fresh.lpBalance<lpAmount) throw new Error("授权期间 LP 余额发生变化，请重新读取后再撤出");
       allowance=await pair.allowance(account,ROUTER_ADDRESS);
       if(allowance<lpAmount) throw new Error("授权额度未达到本次撤出数量，请重新读取并授权");
+      minToken=fresh.amountToken*BigInt(percent)/100n*BigInt(10000-SLIPPAGE_BPS)/10000n;
+      minBnb=fresh.amountBnb*BigInt(percent)/100n*BigInt(10000-SLIPPAGE_BPS)/10000n;
+      if(minToken<=0n||minBnb<=0n) throw new Error("刷新后预计收回金额过小，无法建立有效滑点保护");
     }
     const deadline=Math.floor(Date.now()/1000)+10*60;
     const gas=await router.removeLiquidityETH.estimateGas(
