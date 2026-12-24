@@ -152,6 +152,17 @@ contract TokenFactoryUSDTTest is Test {
         new TokenFactoryUSDT(address(this), payable(address(this)), address(usdt), fee);
     }
 
+    function testRejectsZeroCreationFeeAtDeployment() public {
+        vm.expectRevert(TokenFactoryUSDT.InvalidFee.selector);
+        new TokenFactoryUSDT(address(this), payable(treasury), address(usdt), 0);
+    }
+
+    function testRejectsZeroCreationFeeUpdate() public {
+        vm.expectRevert(TokenFactoryUSDT.InvalidFee.selector);
+        factory.setCreationFee(0);
+        assertEq(factory.creationFee(), fee);
+    }
+
     function testOnlyOwnerCanChangeFee() public {
         vm.prank(creator);
         vm.expectRevert();
