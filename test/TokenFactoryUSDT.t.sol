@@ -239,6 +239,44 @@ contract TokenFactoryUSDTTest is Test {
         assertEq(factory.owner(), address(this));
     }
 
+    function testCreateTokenWithExactBnbFee() public {
+        uint256 bnbFee = factory.BNB_CREATION_FEE();
+        vm.deal(creator, 1 ether);
+        uint256 treasuryBefore = treasury.balance;
+        vm.prank(creator);
+        address tokenAddress = factory.createTokenWithBNB{value: bnbFee}("BNB Token", "BNBT", 1_000, 18, treasury);
+
+        LaunchToken token = LaunchToken(tokenAddress);
+        assertEq(token.totalSupply(), 1_000 ether);
+        assertEq(token.balanceOf(creator), 1_000 ether);
+        assertEq(treasury.balance - treasuryBefore, bnbFee);
+        assertEq(usdt.balanceOf(creator), 100 ether);
+        assertEq(factory.tokenCount(), 1);
+        assertTrue(factory.isLaunchToken(tokenAddress));
+    }
+
+    function testRejectsIncorrectBnbFee() public {
+        uint256 bnbFee = factory.BNB_CREATION_FEE();
+        vm.deal(creator, 1 ether);
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.IncorrectNativeFee.selector, bnbFee, bnbFee - 1));
+        factory.createTokenWithBNB{value: bnbFee - 1}("BNB Token", "BNBT", 1_000, 18, treasury);
+        assertEq(treasury.balance, 0);
+        assertEq(factory.tokenCount(), 0);
+    }
+
+    function testBnbPaymentRollsBackWhenTokenDeploymentFails() public {
+        uint256 bnbFee = factory.BNB_CREATION_FEE();
+        vm.deal(creator, 1 ether);
+        uint256 creatorBefore = creator.balance;
+        vm.prank(creator);
+        vm.expectRevert();
+        factory.createTokenWithBNB{value: bnbFee}("Overflow", "OVF", type(uint256).max, 1, treasury);
+        assertEq(creator.balance, creatorBefore);
+        assertEq(treasury.balance, 0);
+        assertEq(factory.tokenCount(), 0);
+    }
+
     function testFuzzCreateTokenSupply(uint96 amount) public {
         vm.assume(amount > 0);
         vm.prank(creator);
