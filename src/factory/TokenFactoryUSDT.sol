@@ -47,12 +47,9 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     event TreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
     event CreationFeeUpdated(uint256 oldFee, uint256 newFee);
 
-    constructor(
-        address initialOwner_,
-        address payable treasury_,
-        address paymentToken_,
-        uint256 creationFee_
-    ) Ownable(initialOwner_) {
+    constructor(address initialOwner_, address payable treasury_, address paymentToken_, uint256 creationFee_)
+        Ownable(initialOwner_)
+    {
         if (initialOwner_ == address(0) || treasury_ == address(0) || paymentToken_ == address(0)) {
             revert InvalidAddress();
         }
