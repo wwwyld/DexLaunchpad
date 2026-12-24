@@ -18,6 +18,9 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
 
     uint256 public constant FACTORY_VERSION = 1;
     uint256 public constant MAX_CREATION_FEE = 2 ether;
+    /// @notice Fixed native BNB fee, priced once at approximately 2 USDT.
+    /// @dev 0.00431 BNB; this value does not auto-adjust with the market price.
+    uint256 public constant BNB_CREATION_FEE = 0.00431 ether;
 
     IERC20 public immutable paymentToken;
     uint8 public immutable paymentTokenDecimals;
@@ -40,6 +43,8 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     error TreasuryCannotCreate();
     error TreasuryChanged(address currentTreasury, address expectedTreasury);
     error InvalidTokenParameters();
+    error IncorrectNativeFee(uint256 expected, uint256 received);
+    error NativeFeeTransferFailed();
 
     event TokenCreated(
         address indexed token, address indexed creator, address indexed paymentToken, uint256 creationFee
@@ -109,6 +114,36 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
         _tokens.push(token);
 
         emit TokenCreated(token, msg.sender, address(paymentToken), creationFee);
+    }
+
+    /// @notice Creates a token and charges the fixed native BNB fee.
+    /// @dev BNB fee collection and token deployment are atomic. The exact fee is forwarded to Treasury.
+    function createTokenWithBNB(
+        string calldata name_,
+        string calldata symbol_,
+        uint256 wholeTokenSupply_,
+        uint8 decimals_,
+        address expectedTreasury
+    ) external payable nonReentrant returns (address token) {
+        if (msg.value != BNB_CREATION_FEE) revert IncorrectNativeFee(BNB_CREATION_FEE, msg.value);
+        if (
+            bytes(name_).length == 0 || bytes(name_).length > 64 || bytes(symbol_).length == 0
+                || bytes(symbol_).length > 16 || wholeTokenSupply_ == 0 || decimals_ > 18
+        ) {
+            revert InvalidTokenParameters();
+        }
+        if (msg.sender == treasury) revert TreasuryCannotCreate();
+        if (treasury != expectedTreasury) revert TreasuryChanged(treasury, expectedTreasury);
+
+        (bool sent,) = treasury.call{value: msg.value}("");
+        if (!sent) revert NativeFeeTransferFailed();
+
+        LaunchToken created = new LaunchToken(name_, symbol_, wholeTokenSupply_, decimals_, msg.sender);
+        token = address(created);
+        isLaunchToken[token] = true;
+        _tokens.push(token);
+
+        emit TokenCreated(token, msg.sender, address(0), BNB_CREATION_FEE);
     }
 
     function setTreasury(address payable newTreasury) external onlyOwner {
