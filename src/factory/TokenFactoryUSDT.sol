@@ -41,10 +41,6 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
     event TokenCreated(
         address indexed token,
         address indexed creator,
-        string name,
-        string symbol,
-        uint256 wholeTokenSupply,
-        uint8 decimals,
         address indexed paymentToken,
         uint256 creationFee
     );
@@ -111,26 +107,7 @@ contract TokenFactoryUSDT is Ownable2Step, ReentrancyGuard {
         isLaunchToken[token] = true;
         _tokens.push(token);
 
-        _emitTokenCreated(token, name_, symbol_, wholeTokenSupply_, decimals_);
-    }
-
-    function _emitTokenCreated(
-        address token,
-        string calldata name_,
-        string calldata symbol_,
-        uint256 wholeTokenSupply_,
-        uint8 decimals_
-    ) private {
-        emit TokenCreated(
-            token,
-            msg.sender,
-            name_,
-            symbol_,
-            wholeTokenSupply_,
-            decimals_,
-            address(paymentToken),
-            creationFee
-        );
+        emit TokenCreated(token, msg.sender, address(paymentToken), creationFee);
     }
 
     function setTreasury(address payable newTreasury) external onlyOwner {
