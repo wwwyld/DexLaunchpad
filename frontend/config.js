@@ -1,24 +1,17 @@
-// Mainnet-only configuration. Never silently fall back to BSC testnet.
-const MAINNET_CONFIG_KEY = "DEX_LAUNCHPAD_MAINNET_CONFIG";
+// Single source of truth for BNB Smart Chain mainnet client configuration.
+// Do not store deployment addresses in localStorage: browser storage is user-controlled.
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
-let savedMainnetConfig = null;
 
-try {
-  const parsed = JSON.parse(localStorage.getItem(MAINNET_CONFIG_KEY) || "null");
-  if (parsed && parsed.chainId === 56 &&
-      /^0x[0-9a-fA-F]{40}$/.test(parsed.factoryAddress || "") &&
-      parsed.factoryAddress.toLowerCase() !== ZERO_ADDRESS) {
-    savedMainnetConfig = parsed;
-  }
-} catch {
-  savedMainnetConfig = null;
-}
-
-window.DEX_LAUNCHPAD_CONFIG = Object.freeze(savedMainnetConfig || {
+window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   chainId: 56,
-  chainName: "BNB Smart Chain Mainnet",
+  chainHex: "0x38",
+  chainName: "BNB Smart Chain",
   rpcUrl: "https://bsc-dataseed.bnbchain.org",
   explorerUrl: "https://bscscan.com",
-  // Deliberately unset until a TokenFactory V2 is deployed and verified on BSC mainnet.
+  // Binance-Peg BSC USDT (BEP-20), 18 decimals. Verify on-chain before deployment.
+  usdtAddress: "0x55d398326f99059fF775485246999027B3197955",
+  usdtDecimals: 18,
+  creationFee: "1000000000000000000",
+  // Set only after TokenFactoryUSDT is deployed and independently verified on BSC mainnet.
   factoryAddress: ZERO_ADDRESS
 });

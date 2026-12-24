@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {Test} from "forge-std/Test.sol";
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {TokenFactoryUSDT} from "../src/factory/TokenFactoryUSDT.sol";
+import {LaunchToken} from "../src/token/LaunchToken.sol";
+
+contract MockBscUSDT is ERC20 {
+    constructor() ERC20("Tether USD", "USDT") {}
+    function decimals() public pure override returns (uint8) { return 18; }
+    function mint(address to, uint256 amount) external { _mint(to, amount); }
+}
+
+contract MockSixDecimalUSDT is ERC20 {
+    constructor() ERC20("Tether USD", "USDT") {}
+    function decimals() public pure override returns (uint8) { return 6; }
+}
+
+contract TokenFactoryUSDTTest is Test {
+    TokenFactoryUSDT internal factory;
+    MockBscUSDT internal usdt;
+    address internal treasury = address(0xBEEF);
+    address internal creator = address(0xCAFE);
+    uint256 internal fee = 1 ether;
+
+    function setUp() public {
+        usdt = new MockBscUSDT();
+        factory = new TokenFactoryUSDT(address(this), payable(treasury), address(usdt), fee);
+        usdt.mint(creator, 100 ether);
+        vm.prank(creator);
+        usdt.approve(address(factory), type(uint256).max);
+    }
+
+    function testFactoryUses18DecimalPaymentTokenAndOneDollarFee() public view {
+        assertEq(factory.FACTORY_VERSION(), 1);
+        assertEq(factory.paymentTokenDecimals(), 18);
+        assertEq(factory.creationFee(), 1 ether);
+        assertEq(address(factory.paymentToken()), address(usdt));
+    }
+
+    function testCreateTokenCollectsExactFeeAndMintsFixedSupply() public {
+        vm.prank(creator);
+        address tokenAddress = factory.createToken("Example Token", "EXT", 1_000_000, 18, fee);
+
+        LaunchToken token = LaunchToken(tokenAddress);
+        assertEq(token.name(), "Example Token");
+        assertEq(token.symbol(), "EXT");
+        assertEq(token.totalSupply(), 1_000_000 ether);
+        assertEq(token.balanceOf(creator), 1_000_000 ether);
+        assertEq(usdt.balanceOf(creator), 99 ether);
+        assertEq(usdt.balanceOf(treasury), 1 ether);
+        assertTrue(factory.isLaunchToken(tokenAddress));
+        assertEq(factory.tokenCount(), 1);
+        assertEq(factory.tokenAt(0), tokenAddress);
+    }
+
+    function testDeploymentFailureRollsBackUSDTTransferAndAllowance() public {
+        vm.prank(creator);
+        vm.expectRevert();
+        factory.createToken("", "BAD", 100, 18, fee);
+        assertEq(usdt.balanceOf(creator), 100 ether);
+        assertEq(usdt.balanceOf(treasury), 0);
+        assertEq(usdt.allowance(creator, address(factory)), type(uint256).max);
+        assertEq(factory.tokenCount(), 0);
+    }
+
+    function testRejectsInsufficientBalance() public {
+        usdt.mint(creator, 0);
+        vm.prank(creator);
+        usdt.approve(address(factory), 0);
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.InsufficientPaymentBalance.selector, fee, 0));
+        factory.createToken("Example", "EXT", 100, 18, fee);
+    }
+
+    function testRejectsInsufficientAllowance() public {
+        vm.prank(creator);
+        usdt.approve(address(factory), 0);
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.InsufficientPaymentAllowance.selector, fee, 0));
+        factory.createToken("Example", "EXT", 100, 18, fee);
+    }
+
+    function testRejectsFeeIncreaseAboveUserMaximum() public {
+        factory.setCreationFee(2 ether);
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(TokenFactoryUSDT.FeeExceedsMax.selector, 2 ether, fee));
+        factory.createToken("Example", "EXT", 100, 18, fee);
+        assertEq(usdt.balanceOf(creator), 100 ether);
+    }
+
+    function testRejectsSixDecimalPaymentToken() public {
+        MockSixDecimalUSDT sixDecimal = new MockSixDecimalUSDT();
+        vm.expectRevert(TokenFactoryUSDT.InvalidFee.selector);
+        new TokenFactoryUSDT(address(this), payable(treasury), address(sixDecimal), 1_000_000);
+    }
+
+    function testOwnerAndTreasuryMustDiffer() public {
+        vm.expectRevert(TokenFactoryUSDT.OwnerTreasuryMustDiffer.selector);
+        new TokenFactoryUSDT(address(this), payable(address(this)), address(usdt), fee);
+    }
+
+    function testOnlyOwnerCanChangeFee() public {
+        vm.prank(creator);
+        vm.expectRevert();
+        factory.setCreationFee(2 ether);
+    }
+
+    function testOwnerCanChangeTreasury() public {
+        address nextTreasury = address(0x123456);
+        factory.setTreasury(payable(nextTreasury));
+        assertEq(factory.treasury(), nextTreasury);
+    }
+
+    function testFuzzCreateTokenSupply(uint96 amount) public {
+        vm.assume(amount > 0);
+        vm.prank(creator);
+        address tokenAddress = factory.createToken("Fuzz", "FUZ", amount, 0, fee);
+        assertEq(LaunchToken(tokenAddress).totalSupply(), amount);
+        assertEq(usdt.balanceOf(treasury), fee);
+    }
+}

@@ -1,125 +1,68 @@
 # DexLaunchpad
 
-A BNB Chain token launchpad integrating Uniswap v4.
+A BNB Smart Chain token launchpad. The current client milestone focuses on transparent fixed-supply token creation with a 1 BSC-USDT service fee.
 
-## Current milestone: one-click token creation (basic)
+## Current launch-fee implementation
 
-The basic launch flow is:
+- Network: BNB Smart Chain mainnet, chain ID 56.
+- Payment asset: BEP-20 Binance-Peg USDT at `0x55d398326f99059fF775485246999027B3197955`.
+- Payment-token decimals: 18 on this BSC contract. One USDT is `1000000000000000000` base units.
+- Service fee: 1 USDT by default; the owner can update it on-chain within the factory cap.
+- BNB Gas: paid separately by the customer.
+- First use requires an ERC-20 approval transaction. Approval does not transfer USDT.
+- The subsequent factory call transfers the exact current fee to Treasury and deploys the fixed-supply token in the same transaction. If token deployment fails, the entire transaction including the USDT transfer reverts.
+- The frontend checks chain ID, factory bytecode/version, configured payment-token address, USDT symbol/decimals, balance and allowance. It displays the fee and transaction links.
+- No factory address is currently configured in the checked-in frontend config. The page intentionally blocks paid creation until a new TokenFactoryUSDT is deployed, verified, and its address is committed to `frontend/config.js`.
 
-1. User connects MetaMask or another EIP-1193 wallet.
-2. The page checks/switches to the configured BNB Smart Chain network (mainnet 56 or testnet 97).
-3. User enters token name, symbol, whole-token supply and decimals.
-4. The frontend reads the current creation fee from TokenFactory.
-5. User signs one transaction. TokenFactory deploys LaunchToken, mints the full fixed supply to the creator, registers the token and forwards the exact BNB fee to Treasury.
-6. The frontend reads the TokenCreated event and displays the token and transaction links.
+The address above is Binance-Peg BSC USDT (commonly labelled BSC-USD by explorers), not native BNB and not USDT on Ethereum or Tron. Always verify the full token address and chain before approving.
 
-### Reuse from PIPU
-
-The wallet connection, BSC chain switching, ethers v6 BrowserProvider/Contract flow, transaction pending/receipt handling and BscScan link patterns follow the existing `PIPU-MemeCoin` browser flow. PIPU's token contract and hardcoded five-wallet allocation are **not** copied: DexLaunchpad uses its own generic fixed-supply LaunchToken and TokenFactory so every creator can choose their own token parameters.
-
-### Contracts
+## Contracts
 
 - `src/token/LaunchToken.sol`: fixed supply, configurable decimals (0–18), minted once to the creator. No mint authority, transfer tax, blacklist or pause switch.
-- `src/factory/TokenFactory.sol`: validates metadata and supply, deploys LaunchToken, records it and forwards the exact creation fee to Treasury. V2 adds a caller-supplied `maxFee` guard and `FACTORY_VERSION()`; the frontend refuses to submit transactions to an older factory.
-- Owner and Treasury must be different addresses; the constructor, treasury setter, ownership acceptance path and deployment script enforce this separation. In production, use independently governed multisigs (for example, a Safe for protocol administration and a separate Safe for fee custody). Do not use the same EOA or Safe for both roles. Ownership transfer uses Ownable2Step: the proposed owner must explicitly accept.
+- `src/factory/TokenFactoryUSDT.sol`: USDT-denominated fee factory. The payment token is immutable, requires 18 decimals, and fee-on-transfer payment tokens are rejected by exact-received-amount validation. Owner and Treasury must differ. Ownership transfer uses Ownable2Step.
+- `src/factory/TokenFactory.sol`: legacy native-BNB fee factory retained for compatibility; the current frontend does not call it.
+- `script/DeployTokenFactoryUSDT.s.sol`: BSC-mainnet-only deployment script for the USDT fee factory.
+- `frontend/config.js`: single source of truth for BSC mainnet, USDT, fee display and factory address.
+- `frontend/create-token.js`: customer wallet connection, USDT approval, payment, deployment and on-chain result verification.
 
-### Frontend
+## Deployment (BSC mainnet)
 
-- `frontend/index.html`: product homepage and feature navigation.
-- `frontend/home.css`: responsive homepage layout.
-- `frontend/create-token.html` / `frontend/create-token.css`: token creation experience.
-- `frontend/create-token.js`: wallet connection, network check, fee read, transaction submission and event parsing.
-- `frontend/create-liquidity.html` / `frontend/create-liquidity.js`: Uniswap V4 ERC-20/ERC-20 pool initialization, Permit2 approvals and LP NFT minting; the page remains disabled unless a verified mainnet Hook configuration is explicitly enabled.
-- `frontend/manage-liquidity.html` / `frontend/manage-liquidity.js`: owner-checked LP NFT inspection, fee collection and partial/full liquidity withdrawal.
-- `frontend/v4-math.mjs` and `frontend/manage-liquidity-utils.mjs`: integer-only price/liquidity math and LP position helpers.
-- Browser safety tests cover disabled-network gates, wrong-chain and Hook/PoolManager binding rejection, LP ownership checks, and withdrawal limits.
-- `frontend/config.js`: set the deployed factory address before publishing.
+Use a dedicated deployment key and independently governed owner/treasury wallets (prefer separate multisigs). Never commit private keys or put them in GitHub Pages.
 
-The frontend is static and uses ethers v6 from jsDelivr, matching the lightweight browser approach already used by PIPU. TokenFactory deployment is supported through Foundry CLI only; there is no browser-based factory deployment flow. Serve the `frontend/` directory from a static web host; do not open the HTML directly as a `file://` URL.
+Set:
+- `OWNER`: factory owner address (multisig recommended).
+- `TREASURY`: fee receiving address; must differ from owner.
+- `CREATION_FEE_WEI`: default `1000000000000000000` (1 BSC USDT).
+- `DEPLOYER_PRIVATE_KEY`: deployment key, stored only in a local untracked environment.
+- `BSC_RPC_URL`: trusted BNB Smart Chain mainnet RPC.
 
-### Network and compiler
-
-- BNB Smart Chain mainnet: chain ID 56
-- Solidity: 0.8.26
-- OpenZeppelin Contracts: 5.2.0
-- Foundry
-
-### Setup and tests
-
+Install dependencies and test:
 ```bash
 forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
 forge install foundry-rs/forge-std@v1.9.6 --no-commit
 forge build
-forge test
+forge test -vvv
 ```
 
-### BSC Testnet deployment (recommended first)
-
-BSC Testnet uses chain ID 97 (hex `0x61`), native currency `tBNB`, RPC
-`https://bsc-testnet-dataseed.bnbchain.org` and explorer
-`https://testnet.bscscan.com`. Confirm the network details against the
-[official BNB Chain RPC documentation](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/).
-
-Get test BNB from the [BNB Chain Testnet Faucet](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/)
-(or the faucet linked from the official docs). Never use a mainnet private key
-for testnet deployment.
-
-For a testnet deployment, set `BSC_RPC_URL` to the testnet RPC and run the
-same deployment command below. Then set `frontend/config.js` to:
-
-```js
-window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
-  chainId: 97,
-  chainName: "BNB Smart Chain Testnet",
-  rpcUrl: "https://bsc-testnet-dataseed.bnbchain.org",
-  explorerUrl: "https://testnet.bscscan.com",
-  factoryAddress: "YOUR_TESTNET_FACTORY_ADDRESS"
-});
-```
-
-For mainnet, retain chain ID 56 and the mainnet RPC/explorer. Do not publish a
-testnet factory address in the mainnet configuration.
-
-## GitHub Pages deployment
-
-The repository deploys the static frontend from `frontend/` to GitHub Pages
-through `.github/workflows/pages.yml` after the Solidity CI workflow succeeds
-on `main`. The homepage is `frontend/index.html`; the token creation page is
-`frontend/create-token.html`. Both pages and their styles/scripts are published
-without copying one page over the other. Pull requests are checked by
-`.github/workflows/frontend-ci.yml` for all four pages, JavaScript syntax,
-local links, CSS structure, integer-math unit tests and Playwright browser safety
-tests. Solidity formatting, build and contract tests are checked independently by
-`.github/workflows/solidity-ci.yml`.
-
-Expected project-site URL:
-`https://yuanlongdong.github.io/DexLaunchpad/`
-
-If the first Pages workflow reports that Pages is not enabled, open the
-repository **Settings → Pages**, set **Build and deployment → Source** to
-**GitHub Actions**, save, and rerun the Pages workflow. Before publishing,
-verify that `frontend/config.js` points to the intended network and deployed
-TokenFactory address.
-
-### Deploy TokenFactory
-
-Set these variables in your local shell or an untracked `.env` file:
-
-- `OWNER`: factory owner address (prefer a multisig)
-- `TREASURY`: payable treasury address (prefer a multisig)
-- `CREATION_FEE_WEI`: exact creation fee in wei
-- `DEPLOYER_PRIVATE_KEY`: deployment key; never commit it
-- `BSC_RPC_URL`: trusted BSC RPC endpoint
-
-Then deploy:
-
+Deploy:
 ```bash
-forge script script/DeployTokenFactory.s.sol:DeployTokenFactory \
-  --rpc-url "$BSC_RPC_URL" --broadcast
+forge script script/DeployTokenFactoryUSDT.s.sol:DeployTokenFactoryUSDT --rpc-url "$BSC_RPC_URL" --broadcast
 ```
 
-Copy the deployed TokenFactory address into `frontend/config.js` as `factoryAddress`, then publish the `frontend/` directory. The deployment flow is CLI-only; the repository does not provide an in-browser factory deployment page. **Important:** V2 changes the `createToken` ABI. Deploy a new V2 factory and update `frontend/config.js` before publishing/using this frontend; the existing V1 factory address is not compatible.
+After deployment, independently verify on BscScan:
+1. Factory source and constructor parameters.
+2. `paymentToken()` equals the BSC USDT address above.
+3. `paymentTokenDecimals()` equals 18.
+4. `creationFee()` equals `1e18`.
+5. `treasury()` and `owner()` are the intended distinct addresses.
+6. `FACTORY_VERSION()` equals 1.
 
-### Scope limitation
+Only after those checks, replace `factoryAddress` in `frontend/config.js` with the deployed address and publish the Pages build. Do not enable the frontend with a placeholder or an unverified address.
 
-This milestone creates tokens only. It does **not** create a Uniswap v4 pool or add liquidity. The project creator receives the entire token supply in their wallet. V4 pool creation, liquidity provisioning, LP position ownership and the trading-fee Hook will be implemented separately and must be tested before being advertised as available.
+## Liquidity architecture status
+
+The repository currently contains both PancakeSwap V2 pool creation and a V4 LP-NFT management page. These are different liquidity systems and their LP assets are not interchangeable. The V4 management page remains gated until a verified V4 deployment is configured. Do not advertise V2 LP tokens as V4 NFTs or enable V4 management without matching deployment addresses and end-to-end tests.
+
+## CI
+
+GitHub Actions runs Foundry build/format/tests and frontend syntax/browser safety checks. A green CI run validates code in the repository; it does not replace mainnet deployment verification, wallet testing, or an independent smart-contract audit.
