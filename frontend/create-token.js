@@ -248,6 +248,35 @@ async function createToken(event) {
       status("你已取消发币。本次不会提交付款和部署交易。", "pending");
       return;
     }
+
+    // The confirmation dialog is the last user-controlled pause before the
+    // wallet transaction. Revalidate every mutable input and on-chain value
+    // after it closes, not only before displaying it.
+    await ensureBsc();
+    await assertWalletUnchanged();
+    assertFormUnchanged();
+    const [postConfirmFee, postConfirmTreasury, postConfirmBalance, postConfirmAllowance] =
+      await Promise.all([
+        factory.creationFee(),
+        factory.treasury(),
+        paymentToken.balanceOf(creatorAccount),
+        paymentToken.allowance(creatorAccount, factoryAddress)
+      ]);
+    if (postConfirmFee <= 0n || postConfirmFee > fee) {
+      throw new Error("最终确认后服务费发生变化，已取消交易；请重新核对费用");
+    }
+    if (ethers.getAddress(postConfirmTreasury) !== expectedTreasury) {
+      throw new Error("最终确认后平台收款金库发生变化，已取消交易；请重新核对收款地址");
+    }
+    if (postConfirmBalance < postConfirmFee) {
+      throw new Error("最终确认后 USDT 余额不足，已取消交易");
+    }
+    if (postConfirmAllowance < postConfirmFee) {
+      throw new Error("最终确认后 USDT 授权额度不足，已取消交易");
+    }
+    await assertWalletUnchanged();
+    assertFormUnchanged();
+
     const tx = await factory.createToken(
       values.name, values.symbol, values.supply, values.decimals, fee, expectedTreasury
     );
