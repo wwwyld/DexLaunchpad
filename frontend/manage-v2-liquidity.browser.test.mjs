@@ -173,7 +173,7 @@ try {
   await page.locator("#withdraw-percent").selectOption("50");
   await page.getByRole("button", { name: "授权并撤出流动性" }).click();
   await page.getByText(/撤出成功/).waitFor();
-  assert.match(await page.locator("#status").textContent(), /本次实际到账：50 SAMP \+ 0\.05 BNB/);
+  assert.match(await page.locator("#status").textContent(), /到账估算（按交易前后钱包余额净变化，BNB 已加回本次 Gas）：50 SAMP \+ 0\.05 BNB/);
   const result = await page.evaluate(() => ({
     lp: window.__v2Mock.lp.toString(),
     approved: window.__v2Mock.approved.toString(),
