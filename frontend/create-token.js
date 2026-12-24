@@ -8,21 +8,20 @@ const FACTORY_ABI = [
   "function MAX_CREATION_FEE() view returns (uint256)",
   "function creationFee() view returns (uint256)",
   "function treasury() view returns (address)",
-  "function paymentToken() view returns (address)",
-  "function createToken(string name,string symbol,uint256 wholeTokenSupply,uint8 decimals,uint256 maxFee,address expectedTreasury) returns (address)",
+  "function owner() view returns (address)",
+  "function createToken(string name,string symbol,uint256 wholeTokenSupply,uint8 decimals,uint256 maxFee) payable returns (address)",
   "function isLaunchToken(address token) view returns (bool)",
-  "event TokenCreated(address indexed token,address indexed creator,address indexed paymentToken,uint256 creationFee)"
+  "event TokenCreated(address indexed token,address indexed creator,string name,string symbol,uint256 wholeTokenSupply,uint8 decimals)"
 ];
-const ERC20_ABI = [
+const TOKEN_ABI = [
   "function name() view returns (string)",
   "function symbol() view returns (string)",
   "function decimals() view returns (uint8)",
-  "function balanceOf(address) view returns (uint256)",
-  "function allowance(address,address) view returns (uint256)",
-  "function approve(address,uint256) returns (bool)"
+  "function totalSupply() view returns (uint256)",
+  "function balanceOf(address) view returns (uint256)"
 ];
 const UINT256_MAX = (1n << 256n) - 1n;
-let wallet, provider, signer, account, factory, paymentToken;
+let wallet, provider, signer, account, factory;
 
 document.querySelector(".network").textContent = cfg.chainName || "BNB Smart Chain";
 
@@ -41,89 +40,58 @@ function addLink(parent, label, url) {
   a.textContent = label;
   parent.append(a);
 }
+function configuredFactoryAddress() {
+  const address = cfg.factoryAddress;
+  if (!ethers.isAddress(address || "") || address.toLowerCase() === ZERO_ADDRESS.toLowerCase()) {
+    throw new Error("BNB 收费 Factory 地址尚未核验配置，当前不会收取费用，也不能创建代币");
+  }
+  return ethers.getAddress(address);
+}
 function getWallet() {
   const p = window.okxwallet || window.ethereum;
   if (!p?.request) throw new Error("未检测到 OKX 或兼容 EVM 钱包，请从钱包 DApp 浏览器打开");
   return p;
 }
-function configuredFactoryAddress() {
-  const address = cfg.factoryAddress;
-  if (!ethers.isAddress(address || "") || address.toLowerCase() === ZERO_ADDRESS.toLowerCase()) {
-    throw new Error("发币服务正在完成主网部署，Factory 尚未配置，暂不能收取 5 USDT 或创建代币");
-  }
-  return ethers.getAddress(address);
-}
 async function ensureBsc() {
-  let chainId = await wallet.request({ method: "eth_chainId" });
-  if (String(chainId).toLowerCase() !== String(cfg.chainHex || "0x38").toLowerCase()) {
-    try {
-      await wallet.request({
-        method: "wallet_switchEthereumChain",
-        params: [{ chainId: cfg.chainHex || "0x38" }]
-      });
-    } catch (error) {
-      if (error?.code !== 4902) throw error;
-      await wallet.request({
-        method: "wallet_addEthereumChain",
-        params: [{
-          chainId: cfg.chainHex || "0x38",
-          chainName: cfg.chainName || "BNB Smart Chain",
-          nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
-          rpcUrls: [cfg.rpcUrl],
-          blockExplorerUrls: [cfg.explorerUrl]
-        }]
-      });
-    }
+  const chainHex = cfg.chainHex || "0x38";
+  let current = await wallet.request({ method: "eth_chainId" });
+  if (String(current).toLowerCase() !== chainHex.toLowerCase()) {
+    await wallet.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: chainHex }]
+    });
   }
   provider = new ethers.BrowserProvider(wallet);
   const network = await provider.getNetwork();
-  if (network.chainId !== BigInt(cfg.chainId || 56)) {
-    throw new Error("钱包网络不是 BNB Smart Chain 主网（Chain ID 56），已阻止操作");
-  }
+  if (network.chainId !== 56n) throw new Error("钱包网络不是 BNB Smart Chain 主网（Chain ID 56）");
   signer = await provider.getSigner();
   account = ethers.getAddress(await signer.getAddress());
 }
 async function validateFactory() {
   const address = configuredFactoryAddress();
-  const [factoryCode, usdtCode] = await Promise.all([
-    provider.getCode(address),
-    provider.getCode(cfg.usdtAddress)
-  ]);
-  if (factoryCode === "0x") throw new Error("Factory 地址没有合约代码，拒绝收款");
-  if (usdtCode === "0x") throw new Error("配置的 BSC USDT 地址没有合约代码，拒绝收款");
+  const code = await provider.getCode(address);
+  if (code === "0x") throw new Error("配置的 Factory 地址没有合约代码，已阻止交易");
   factory = new ethers.Contract(address, FACTORY_ABI, signer);
-  paymentToken = new ethers.Contract(cfg.usdtAddress, ERC20_ABI, signer);
-  const [version, maxCreationFee, onchainPaymentToken, onchainDecimals, symbol, liveFee, treasury] = await Promise.all([
-    factory.FACTORY_VERSION(),
-    factory.MAX_CREATION_FEE(),
-    factory.paymentToken(),
-    paymentToken.decimals(),
-    paymentToken.symbol(),
-    factory.creationFee(),
-    factory.treasury()
+  const [version, maxFee, fee, treasury, owner] = await Promise.all([
+    factory.FACTORY_VERSION(), factory.MAX_CREATION_FEE(),
+    factory.creationFee(), factory.treasury(), factory.owner()
   ]);
-  $("creation-fee").textContent = ethers.formatUnits(liveFee, cfg.usdtDecimals) + " USDT（BNB Gas 另计）";
-  const confirmedTreasury = ethers.getAddress(treasury);
-  if (confirmedTreasury === ZERO_ADDRESS || confirmedTreasury === address) {
-    throw new Error("Factory 收款金库地址无效，已阻止付款");
+  if (BigInt(version) !== BigInt(cfg.factoryVersion || 2)) {
+    throw new Error("Factory 版本不兼容，已阻止发币");
   }
-  $("treasury-address").textContent = confirmedTreasury;
-  if (BigInt(version) !== 1n) throw new Error("Factory 版本不兼容，已阻止发币");
-  if (BigInt(maxCreationFee) !== 5n * 10n ** 18n || liveFee > maxCreationFee) {
-    throw new Error("Factory 服务费上限与官网公布的 5 USDT 不一致，已阻止付款");
+  if (BigInt(maxFee) !== 10n ** 18n) {
+    throw new Error("Factory BNB 服务费上限与当前前端支持的 V2 合约不一致");
   }
-  if (onchainPaymentToken.toLowerCase() !== cfg.usdtAddress.toLowerCase()) {
-    throw new Error("Factory 收款币种与官网配置不一致，已阻止付款");
+  if (BigInt(fee) > BigInt(maxFee)) throw new Error("Factory 当前服务费超过合约上限");
+  const treasuryAddress = ethers.getAddress(treasury);
+  const ownerAddress = ethers.getAddress(owner);
+  if (treasuryAddress === ZERO_ADDRESS || treasuryAddress === address ||
+      ownerAddress === ZERO_ADDRESS || ownerAddress === treasuryAddress) {
+    throw new Error("Factory Owner 或 Treasury 配置无效，已阻止交易");
   }
-  if (Number(onchainDecimals) !== Number(cfg.usdtDecimals) || symbol !== "USDT") {
-    throw new Error("BSC USDT 精度或符号校验失败，已阻止付款");
-  }
-  return { address, treasury: confirmedTreasury };
-}
-function rebindContractsToCurrentSigner() {
-  const address = configuredFactoryAddress();
-  factory = new ethers.Contract(address, FACTORY_ABI, signer);
-  paymentToken = new ethers.Contract(cfg.usdtAddress, ERC20_ABI, signer);
+  $("creation-fee").textContent = ethers.formatEther(fee) + " BNB（另需 Gas）";
+  $("treasury-address").textContent = treasuryAddress;
+  return { address, fee: BigInt(fee), maxFee: BigInt(maxFee), treasury: treasuryAddress, owner: ownerAddress };
 }
 function validateForm() {
   const name = $("token-name").value.trim();
@@ -138,187 +106,147 @@ function validateForm() {
     throw new Error("小数位数必须为 0–18");
   }
   const supply = BigInt(rawSupply);
-  if (supply * 10n ** BigInt(decimals) > UINT256_MAX) throw new Error("发行总量超过 uint256 上限");
+  if (supply * 10n ** BigInt(decimals) > UINT256_MAX) {
+    throw new Error("发行总量超过 uint256 上限");
+  }
   return { name, symbol, supply, decimals };
+}
+function assertFormUnchanged(values) {
+  if ($("token-name").value.trim() !== values.name ||
+      $("token-symbol").value.trim() !== values.symbol ||
+      $("token-supply").value.trim() !== values.supply.toString() ||
+      Number($("token-decimals").value) !== values.decimals) {
+    throw new Error("确认期间代币参数发生变化，已取消发币，请重新确认");
+  }
+}
+async function assertWalletUnchanged(expectedAccount) {
+  const [chainId, accounts] = await Promise.all([
+    wallet.request({ method: "eth_chainId" }),
+    wallet.request({ method: "eth_accounts" })
+  ]);
+  if (String(chainId).toLowerCase() !== (cfg.chainHex || "0x38").toLowerCase() ||
+      !accounts?.length || ethers.getAddress(accounts[0]) !== expectedAccount) {
+    throw new Error("确认期间钱包网络或账户发生变化，已取消发币");
+  }
 }
 async function connectWallet() {
   wallet = getWallet();
   await wallet.request({ method: "eth_requestAccounts" });
   await ensureBsc();
-  $("wallet-status").textContent = "已连接：" + shortAddress(account) + " · BSC 主网";
+  $("wallet-status").textContent = "已连接：" + shortAddress(account) + " · BNB Chain 主网";
   $("connect-button").textContent = "钱包已连接";
-  $("create-button").disabled = !cfg.factoryAddress || cfg.factoryAddress === ZERO_ADDRESS;
-  status("钱包已连接。发币服务费为 5 USDT（BSC），BNB Gas 由你自行承担。", "success");
+  try {
+    const info = await validateFactory();
+    $("create-button").disabled = false;
+    $("create-button").textContent = "创建代币并支付 " + ethers.formatEther(info.fee) + " BNB";
+    status("Factory 版本、链上代码和收费配置检查通过。", "success");
+  } catch (error) {
+    $("create-button").disabled = true;
+    $("create-button").textContent = "发币服务暂不可用";
+    status(error?.shortMessage || error?.message || "Factory 校验失败", "error");
+  }
 }
 async function createToken(event) {
   event.preventDefault();
   $("create-button").disabled = true;
   $("result").hidden = true;
   try {
-    if (!signer) {
-      await connectWallet();
-    } else {
-      await ensureBsc();
-    }
-    const values = validateForm();
-    const creatorAccount = account;
-    const assertFormUnchanged = () => {
-      if (
-        $("token-name").value.trim() !== values.name ||
-        $("token-symbol").value.trim() !== values.symbol ||
-        $("token-supply").value.trim() !== values.supply.toString() ||
-        Number($("token-decimals").value) !== values.decimals
-      ) {
-        throw new Error("等待 USDT 授权期间，代币参数发生变化；已取消发币，请重新确认");
-      }
-    };
-    const assertWalletUnchanged = async () => {
-      const [activeNetwork, activeAccount] = await Promise.all([
-        provider.getNetwork(), signer.getAddress()
-      ]);
-      if (activeNetwork.chainId !== 56n || ethers.getAddress(activeAccount) !== creatorAccount ||
-          account !== creatorAccount) {
-        throw new Error("等待授权期间钱包网络或账户发生变化；已取消发币，请重新连接并确认");
-      }
-    };
-    const factoryInfo = await validateFactory();
-    const factoryAddress = factoryInfo.address;
-    const expectedTreasury = factoryInfo.treasury;
-    const fee = await factory.creationFee();
-    if (fee <= 0n) throw new Error("Factory 当前服务费配置无效");
-    const feeText = ethers.formatUnits(fee, cfg.usdtDecimals);
-    $("creation-fee").textContent = feeText + " USDT（BNB Gas 另计）";
-
-    const balance = await paymentToken.balanceOf(account);
-    if (balance < fee) {
-      throw new Error("BSC USDT 余额不足：需要 " + feeText + " USDT，当前 " +
-        ethers.formatUnits(balance, cfg.usdtDecimals) + " USDT");
-    }
-    const allowance = await paymentToken.allowance(account, factoryAddress);
-    if (allowance < fee) {
-      // Some USDT implementations require allowance to be reset to zero before
-      // changing a non-zero allowance to a different non-zero amount.
-      if (allowance > 0n) {
-        status("USDT 当前存在不足额授权，先将授权额度清零。此操作不会转走 USDT。", "pending");
-        const resetTx = await paymentToken.approve(factoryAddress, 0n);
-        const resetReceipt = await resetTx.wait();
-        if (!resetReceipt || resetReceipt.status !== 1) throw new Error("USDT 授权清零未成功确认");
-      }
-      status("需要授权 Factory 使用本次发币服务费。授权本身不转走 USDT。", "pending");
-      const approveTx = await paymentToken.approve(factoryAddress, fee);
-      status("USDT 授权交易已提交，等待 BSC 确认…", "pending");
-      const approveReceipt = await approveTx.wait();
-      if (!approveReceipt || approveReceipt.status !== 1) throw new Error("USDT 授权未成功确认");
-    }
-
+    if (!signer) await connectWallet();
+    if (!factory) throw new Error("BNB 收费 Factory 尚未配置或校验失败");
     await ensureBsc();
-    await assertWalletUnchanged();
-    rebindContractsToCurrentSigner();
-    assertFormUnchanged();
-    const currentFee = await factory.creationFee();
-    if (currentFee <= 0n) throw new Error("Factory 当前服务费配置无效");
-    if (currentFee > fee) throw new Error("平台服务费刚刚上调，已取消交易；请刷新后重新确认");
-    const [latestBalance, latestAllowance, latestTreasury] = await Promise.all([
-      paymentToken.balanceOf(creatorAccount),
-      paymentToken.allowance(creatorAccount, factoryAddress),
-      factory.treasury()
-    ]);
-    if (ethers.getAddress(latestTreasury) !== expectedTreasury) {
-      throw new Error("授权期间平台收款金库发生变化，已取消发币；请重新核对收款地址");
+    const values = validateForm();
+    const creator = account;
+    const factoryInfo = await validateFactory();
+    const acceptedFee = factoryInfo.fee;
+    if (acceptedFee === 0n) throw new Error("Factory 当前收费为 0 BNB，暂不接受零费用配置");
+    const txRequest = await factory.createToken.populateTransaction(
+      values.name, values.symbol, values.supply, values.decimals, acceptedFee,
+      { value: acceptedFee }
+    );
+    const gasEstimate = await provider.estimateGas({ ...txRequest, from: creator });
+    const feeData = await provider.getFeeData();
+    const gasPrice = feeData.maxFeePerGas || feeData.gasPrice;
+    if (!gasPrice) throw new Error("无法读取当前 Gas 价格，请稍后重试");
+    const balance = await provider.getBalance(creator);
+    const required = acceptedFee + gasEstimate * gasPrice;
+    if (balance < required) {
+      throw new Error("BNB 余额不足：服务费 " + ethers.formatEther(acceptedFee) +
+        " BNB，预计 Gas " + ethers.formatEther(gasEstimate * gasPrice) + " BNB");
     }
-    if (latestBalance < currentFee) throw new Error("USDT 余额在授权期间发生变化，当前余额不足");
-    if (latestAllowance < currentFee) throw new Error("USDT 授权额度不足，请重新授权后再试");
-    await assertWalletUnchanged();
-    assertFormUnchanged();
-    status("请在钱包弹窗核对：向平台金库支付 " +
-      ethers.formatUnits(currentFee, cfg.usdtDecimals) +
-      " USDT，并在同一笔交易中创建代币。", "pending");
 
-    await assertWalletUnchanged();
-    assertFormUnchanged();
-    const finalTreasury = ethers.getAddress(await factory.treasury());
-    if (finalTreasury !== expectedTreasury) {
-      throw new Error("提交前平台收款金库发生变化，已取消发币；请重新核对收款地址");
+    assertFormUnchanged(values);
+    await assertWalletUnchanged(creator);
+    const latestInfo = await validateFactory();
+    if (latestInfo.fee > acceptedFee) {
+      throw new Error("服务费已上调，已取消交易，请重新确认");
     }
+    if (latestInfo.treasury !== factoryInfo.treasury) {
+      throw new Error("收款金库发生变化，已取消交易，请重新核对地址");
+    }
+    const finalFee = latestInfo.fee;
+    const finalTxRequest = await factory.createToken.populateTransaction(
+      values.name, values.symbol, values.supply, values.decimals, acceptedFee,
+      { value: finalFee }
+    );
+    const finalGas = await provider.estimateGas({ ...finalTxRequest, from: creator });
+    const finalFeeData = await provider.getFeeData();
+    const finalGasPrice = finalFeeData.maxFeePerGas || finalFeeData.gasPrice;
+    if (!finalGasPrice || await provider.getBalance(creator) < finalFee + finalGas * finalGasPrice) {
+      throw new Error("最终检查发现 BNB 余额不足以覆盖服务费和 Gas");
+    }
+
     const confirmed = window.confirm(
       "请最后核对发币信息：\n" +
       "代币名称：" + values.name + "\n" +
       "代币符号：" + values.symbol + "\n" +
       "发行总量：" + values.supply.toString() + "\n" +
       "小数位数：" + values.decimals + "\n" +
-      "服务费：" + ethers.formatUnits(currentFee, cfg.usdtDecimals) + " USDT\n" +
-      "收款金库：" + expectedTreasury + "\n" +
-      "另需支付 BNB Gas。确认后将支付服务费并部署代币。"
+      "服务费：" + ethers.formatEther(finalFee) + " BNB\n" +
+      "收款金库：" + latestInfo.treasury + "\n" +
+      "另需支付 BNB Gas。确认后将提交创建交易。"
     );
     if (!confirmed) {
-      status("你已取消发币。本次不会提交付款和部署交易。", "pending");
+      status("你已取消发币，本次不会提交交易。", "pending");
       return;
     }
 
-    // The confirmation dialog is the last user-controlled pause before the
-    // wallet transaction. Revalidate every mutable input and on-chain value
-    // after it closes, not only before displaying it.
     await ensureBsc();
-    await assertWalletUnchanged();
-    rebindContractsToCurrentSigner();
-    assertFormUnchanged();
-    const [postConfirmFee, postConfirmTreasury, postConfirmBalance, postConfirmAllowance] =
-      await Promise.all([
-        factory.creationFee(),
-        factory.treasury(),
-        paymentToken.balanceOf(creatorAccount),
-        paymentToken.allowance(creatorAccount, factoryAddress)
-      ]);
-    if (postConfirmFee <= 0n || postConfirmFee > fee) {
-      throw new Error("最终确认后服务费发生变化，已取消交易；请重新核对费用");
+    await assertWalletUnchanged(creator);
+    assertFormUnchanged(values);
+    const postConfirmInfo = await validateFactory();
+    if (postConfirmInfo.fee > acceptedFee) throw new Error("最终确认后服务费上调，已取消交易");
+    if (postConfirmInfo.treasury !== latestInfo.treasury) {
+      throw new Error("最终确认后收款金库发生变化，已取消交易");
     }
-    if (ethers.getAddress(postConfirmTreasury) !== expectedTreasury) {
-      throw new Error("最终确认后平台收款金库发生变化，已取消交易；请重新核对收款地址");
-    }
-    if (postConfirmBalance < postConfirmFee) {
-      throw new Error("最终确认后 USDT 余额不足，已取消交易");
-    }
-    if (postConfirmAllowance < postConfirmFee) {
-      throw new Error("最终确认后 USDT 授权额度不足，已取消交易");
-    }
-    await assertWalletUnchanged();
-    assertFormUnchanged();
-
+    const postConfirmFee = postConfirmInfo.fee;
     const tx = await factory.createToken(
-      values.name, values.symbol, values.supply, values.decimals, fee, expectedTreasury
+      values.name, values.symbol, values.supply, values.decimals, acceptedFee,
+      { value: postConfirmFee }
     );
-    status("发币交易已提交。USDT 收款与代币部署在同一笔交易中，等待链上确认…", "pending");
+    status("交易已提交，正在等待 BNB Chain 确认…", "pending");
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error("发币交易未成功确认");
 
-    let createdAddress = "";
+    let tokenAddress = "";
     for (const log of receipt.logs) {
+      if (log.address.toLowerCase() !== factoryInfo.address.toLowerCase()) continue;
       try {
         const parsed = factory.interface.parseLog(log);
-        if (parsed?.name === "TokenCreated" &&
-            parsed.args.creator.toLowerCase() === account.toLowerCase()) {
-          createdAddress = ethers.getAddress(parsed.args.token);
+        if (parsed?.name === "TokenCreated" && parsed.args.creator.toLowerCase() === creator.toLowerCase()) {
+          tokenAddress = ethers.getAddress(parsed.args.token);
           break;
         }
       } catch {}
     }
-    if (!createdAddress) throw new Error("交易已确认，但没有找到 TokenCreated 事件；请通过交易哈希联系支持");
-    const code = await provider.getCode(createdAddress);
-    if (code === "0x") throw new Error("事件中的代币地址没有合约代码");
-    const token = new ethers.Contract(createdAddress, [
-      "function name() view returns (string)",
-      "function symbol() view returns (string)",
-      "function decimals() view returns (uint8)",
-      "function totalSupply() view returns (uint256)",
-      "function balanceOf(address) view returns (uint256)"
-    ], provider);
+    if (!tokenAddress) throw new Error("交易已确认，但没有找到 TokenCreated 事件，请保留交易哈希");
+    if (await provider.getCode(tokenAddress) === "0x") throw new Error("事件中的代币地址没有合约代码");
+    const token = new ethers.Contract(tokenAddress, TOKEN_ABI, provider);
     const [name, symbol, decimals, totalSupply, creatorBalance] = await Promise.all([
-      token.name(), token.symbol(), token.decimals(), token.totalSupply(), token.balanceOf(account)
+      token.name(), token.symbol(), token.decimals(), token.totalSupply(), token.balanceOf(creator)
     ]);
-    const expected = values.supply * 10n ** BigInt(values.decimals);
-    if (name !== values.name || symbol !== values.symbol ||
-        BigInt(decimals) !== BigInt(values.decimals) || totalSupply !== expected ||
-        creatorBalance !== expected) {
+    const expectedSupply = values.supply * 10n ** BigInt(values.decimals);
+    if (name !== values.name || symbol !== values.symbol || BigInt(decimals) !== BigInt(values.decimals) ||
+        totalSupply !== expectedSupply || creatorBalance !== expectedSupply) {
       throw new Error("代币已部署，但链上参数核验不一致；请保留交易哈希");
     }
 
@@ -327,43 +255,37 @@ async function createToken(event) {
     const heading = document.createElement("strong");
     heading.textContent = "代币创建成功，链上参数核验通过";
     const addressLine = document.createElement("p");
-    addressLine.textContent = "代币合约：" + createdAddress;
+    addressLine.textContent = "代币合约：" + tokenAddress;
     const txLine = document.createElement("p");
     txLine.textContent = "交易哈希：" + tx.hash;
     const feeLine = document.createElement("p");
-    feeLine.textContent = "服务费：" + ethers.formatUnits(currentFee, cfg.usdtDecimals) + " USDT";
+    feeLine.textContent = "服务费：" + ethers.formatEther(postConfirmFee) + " BNB";
     result.append(heading, addressLine, txLine, feeLine);
-    addLink(result, "查看代币合约 ↗", cfg.explorerUrl + "/address/" + createdAddress);
+    addLink(result, "查看代币合约 ↗", cfg.explorerUrl + "/address/" + tokenAddress);
     result.append(document.createTextNode(" · "));
     addLink(result, "查看发币交易 ↗", cfg.explorerUrl + "/tx/" + tx.hash);
     result.hidden = false;
-    status("创建成功！服务费已支付，固定供应量已全部铸造至你的钱包。", "success");
+    status("创建成功！固定供应量已全部铸造至你的钱包。", "success");
   } catch (error) {
     status(error?.shortMessage || error?.reason || error?.message || "创建失败", "error");
   } finally {
-    $("create-button").disabled = !signer || !cfg.factoryAddress || cfg.factoryAddress === ZERO_ADDRESS;
+    $("create-button").disabled = !signer || !factory;
   }
 }
 
 $("connect-button").addEventListener("click", async () => {
-  try {
-    await connectWallet();
-    if (cfg.factoryAddress && cfg.factoryAddress !== ZERO_ADDRESS) await validateFactory();
-  } catch (error) {
-    status(error?.shortMessage || error?.message || "连接钱包失败", "error");
-  }
+  try { await connectWallet(); }
+  catch (error) { status(error?.shortMessage || error?.message || "连接钱包失败", "error"); }
 });
 $("create-form").addEventListener("submit", createToken);
-$("creation-fee").textContent = "5 USDT（BSC）+ BNB Gas";
+$("creation-fee").textContent = "读取链上 BNB 服务费";
 $("create-button").disabled = true;
-$("create-button").textContent = "连接钱包后创建并支付 5 USDT";
-if (!cfg.factoryAddress || cfg.factoryAddress === ZERO_ADDRESS) {
-  status("收费 Factory 尚未部署/配置。当前页面不会收取任何款项；完成主网部署并核验后才开放发币。", "pending");
-} else {
-  status("连接 BNB Smart Chain 钱包开始发币。服务费 5 USDT，Gas 由客户承担。");
-}
+$("create-button").textContent = "连接钱包后创建";
 try {
   wallet = getWallet();
   wallet.on?.("accountsChanged", () => location.reload());
   wallet.on?.("chainChanged", () => location.reload());
 } catch {}
+if (!cfg.factoryAddress || cfg.factoryAddress === ZERO_ADDRESS) {
+  status("当前未配置已核验的 BNB 收费 Factory 地址，不会收取费用。", "pending");
+}
