@@ -15,7 +15,7 @@ The launchpad uses a newly deployed **dual-payment Factory** with USDT and nativ
 - BNB payment requires no USDT approval. The exact native BNB fee is forwarded to Treasury and token deployment occurs in the same atomic transaction.
 - The Factory pins the payment token and fixed fee. It checks the actual amount received by Treasury, rejecting fee-on-transfer behavior.
 - The Factory snapshots and checks the expected Treasury in both payment functions, protecting users against a Treasury change between display and execution.
-- Factory ownership and Treasury are separate. Production ownership should be a properly configured multisig.
+- Factory ownership and Treasury are separate. Production ownership is a regular EOA wallet, including an EIP-7702 delegated EOA; ordinary contract-wallet owners are rejected. Confirm any delegation is intentional and protect the signing key.
 
 ## Contracts
 
@@ -30,7 +30,7 @@ The repository also contains legacy and experimental Factory implementations. On
 ## Deployment checklist
 
 1. Confirm the BSC USDT token address and its 18 decimals on BNB Chain mainnet.
-2. Set `OWNER` to a Safe-compatible multisig contract. The deployment script requires a threshold of at least 2 and verifies the Safe owner/threshold interface.
+2. Set `OWNER` to your regular BNB Chain wallet (EOA), including a valid EIP-7702 delegated EOA. The deployment script accepts a plain EOA or an EIP-7702 delegated EOA, and rejects ordinary contract-wallet owners; confirm any delegation is intentional and protect the signing key carefully because it controls Factory administration.
 3. Set `TREASURY` to a separate receiving address. Do not use the deployer key as the Factory owner.
 4. Use a dedicated deployment key with only enough BNB for deployment gas. Never commit private keys or .env files.
 5. Install dependencies and run the complete build/test suite.
@@ -51,7 +51,7 @@ forge script script/DeployTokenFactoryUSDT.s.sol:DeployTokenFactoryUSDT --rpc-ur
 ```
 
 Required environment variables:
-- `OWNER`: Safe-compatible multisig contract address (threshold >= 2).
+- `OWNER`: regular BNB Chain wallet address (EOA), including a valid EIP-7702 delegated EOA; not an ordinary contract wallet.
 - `TREASURY`: separate USDT receiving address.
 - `DEPLOYER_PRIVATE_KEY`: deployment-only private key, stored locally and never committed.
 - `BSC_MAINNET_RPC_URL`: trusted BNB Chain mainnet RPC endpoint.
@@ -59,10 +59,10 @@ Required environment variables:
 ## Security and release gates
 
 - Never enable the frontend with a zero, testnet, or unverified Factory address.
-- The frontend verifies chain ID, bytecode, version, both fixed fees, payment-token address, Treasury and Owner before enabling the create button.
+- The frontend verifies chain ID, bytecode, version, both fixed fees, payment-token address, Treasury and confirms Owner is a regular EOA or EIP-7702 delegated EOA before enabling the create button.
 - The Factory rechecks fee and expected Treasury on-chain in the creation transaction.
-- The deployment script is mainnet-only and checks the owner multisig interface. The manual GitHub deployment workflow additionally requires the operator to type `DEPLOY` before broadcasting.
-- CI success is not a substitute for independent contract review, verified source, a multisig ownership check and a real-wallet end-to-end test.
+- The deployment script is mainnet-only and checks that Owner is a regular EOA or EIP-7702 delegated EOA. The manual GitHub deployment workflow additionally requires the operator to type `DEPLOY` before broadcasting.
+- CI success is not a substitute for independent contract review, verified source, an Owner EOA check and a real-wallet end-to-end test.
 - No mainnet deployment or real-funds operation is performed by CI.
 - Pull request changes remain isolated until reviewed and explicitly merged.
 
