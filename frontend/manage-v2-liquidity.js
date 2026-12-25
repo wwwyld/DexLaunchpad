@@ -30,6 +30,17 @@ const ROUTER_ABI = [
 let provider, signer, account, position;
 let withdrawing = false;
 
+function formatDisplayAmount(rawAmount, decimals) {
+  const amount = BigInt(rawAmount);
+  const precision = BigInt(decimals);
+  if (precision < 0n || precision > 36n) throw new Error("代币精度超出显示范围");
+  const unit = 10n ** precision;
+  const hundredths = (amount * 100n + unit / 2n) / unit;
+  const whole = (hundredths / 100n).toLocaleString("en-US");
+  const fraction = (hundredths % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return fraction ? whole + "." + fraction : whole;
+}
+
 function status(message, kind = "") {
   $("status").textContent = message;
   $("status").dataset.kind = kind;
