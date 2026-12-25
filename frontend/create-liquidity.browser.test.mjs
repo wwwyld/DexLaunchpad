@@ -120,7 +120,7 @@ try {
 
   const insufficient=await browser.newPage();
   await configure(insufficient,testWallet);
-  await insufficient.addInitScript(()=>{window.__tokenBalance=0n;});
+  await insufficient.addInitScript(()=>{window.__tokenBalance=1236000000000000000n;});
   await insufficient.goto(base);
   await insufficient.locator("#token-address").fill(tokenAddress);
   await insufficient.locator("#token-address").blur();
@@ -130,7 +130,7 @@ try {
   await insufficient.locator("#create-pool-button").click();
   await insufficient.waitForFunction(()=>document.querySelector("#status")?.dataset.kind==="error");
   assert.match(await insufficient.locator("#status").textContent(),/SAMP/);
-  assert.match(await insufficient.locator("#status").textContent(),/当前 0 SAMP/);
+  assert.match(await insufficient.locator("#status").textContent(),/当前 1\.24 SAMP/);
   await insufficient.close();
 
   const poolRace=await browser.newPage();
