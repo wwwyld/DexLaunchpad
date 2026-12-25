@@ -49,7 +49,7 @@ try {
   await page.goto("http://127.0.0.1:" + server.address().port + "/frontend/create-token.html");
   assert.equal(await page.locator("[data-payment]").count(), 2);
   assert.match(await page.locator('[data-payment="USDT"]').textContent(), /2 USDT/);
-  assert.match(await page.locator('[data-payment="BNB"]').textContent(), /0\\.00431 BNB/);
+  assert.match(await page.locator('[data-payment="BNB"]').textContent(), /0\.00431 BNB/);
   await page.locator('[data-payment="BNB"]').click();
   assert.equal(await page.locator('[data-payment="BNB"]').getAttribute("aria-pressed"), "true");
   assert.match(await page.locator("#payment-hint").textContent(), /无需 USDT 授权/);
