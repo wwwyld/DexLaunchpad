@@ -115,3 +115,19 @@ footer a{color:#9bb5a5;font-weight:800}
 .theme-toggle{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted);font:600 10px var(--font);white-space:nowrap}
 .theme-toggle:hover{color:var(--green);border-color:var(--green)}
 @media(max-width:560px){.topbar-nav{gap:9px}.theme-toggle{padding:0 7px;font-size:9px}}
+
+/* Wallet-webview friendly payment switch. */
+.payment-method{grid-column:1/-1;display:grid;gap:8px}
+.payment-label{font-size:11px;color:#dce9e0;font-weight:650}
+.payment-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.payment-option{min-height:54px;display:flex;align-items:center;justify-content:center;gap:9px;background:#091510;color:var(--text);border:1px solid #2b4035;border-radius:8px;padding:8px 12px;font-size:13px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.payment-option small{font-size:10px;color:var(--muted);font-weight:600}
+.payment-option.is-active{border:2px solid var(--green);background:rgba(141,224,173,.12);color:var(--green)}
+.payment-option.is-active small{color:var(--green)}
+.payment-option:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.payment-hint{margin:0;color:var(--muted);font-size:10px}
+:root[data-theme=light] .payment-label{color:#33483a}
+:root[data-theme=light] .payment-option{background:#fff;color:#17271e;border-color:#cbdccf}
+:root[data-theme=light] .payment-option.is-active{background:#eaf5ed;color:#187b48;border-color:#21834d}
+:root[data-theme=light] .payment-option.is-active small{color:#187b48}
+@media(max-width:560px){.payment-method{grid-column:1}.payment-options{gap:8px}.payment-option{min-height:56px;flex-direction:column;gap:2px}}
