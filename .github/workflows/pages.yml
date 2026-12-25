@@ -5,8 +5,6 @@ on:
     branches: [main]
     paths:
       - "frontend/**"
-      - "src/**"
-      - "foundry.toml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -23,44 +21,26 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout current main commit
+      - name: Checkout
         uses: actions/checkout@v4
-
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-
-      - name: Install Foundry and OpenZeppelin
-        uses: foundry-rs/foundry-toolchain@v1
-        with:
-          version: stable
-
-      - name: Build browser deployment artifacts
-        run: |
-          forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
-          forge build src/token/LaunchToken.sol src/factory/TokenFactoryUSDT.sol
-          launch_artifact="$(find out -type f -path '*/LaunchToken.json' -print -quit)"
-          factory_artifact="$(find out -type f -path '*/TokenFactoryUSDT.json' -print -quit)"
-          test -n "$launch_artifact"
-          test -n "$factory_artifact"
-          cp "$launch_artifact" frontend/LaunchToken.json
-          cp "$factory_artifact" frontend/TokenFactoryUSDT.json
-          node -e "for (const f of ['frontend/LaunchToken.json','frontend/TokenFactoryUSDT.json']) { const a=require('./'+f); if(!Array.isArray(a.abi)||!a.bytecode?.object?.startsWith('0x')) process.exit(1); } console.log('LaunchToken and Factory ABI/bytecode verified')"
-
-      - name: Validate website and browser deployment scripts
+      - name: Validate static frontend
         run: |
           test -f frontend/index.html
           test -f frontend/create-token.html
-          test -f frontend/deploy-factory.html
-          test -f frontend/deploy-factory.js
-          test -f frontend/factory-recovery.html
-          test -f frontend/factory-recovery.js
+          test -f frontend/create-liquidity.html
+          test -f frontend/manage-v2-liquidity.html
+          node --check frontend/config.js
+          node --check frontend/theme.js
+          node --check frontend/home.js
           node --input-type=module --check < frontend/create-token.js
-          node --input-type=module --check < frontend/deploy-factory.js
-          node --check frontend/factory-recovery.js
+          node --input-type=module --check < frontend/create-liquidity.js
+          node --input-type=module --check < frontend/manage-liquidity.js
+          node --input-type=module --check < frontend/manage-v2-liquidity.js
           touch frontend/.nojekyll
-
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
