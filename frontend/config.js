@@ -1,5 +1,5 @@
 // BNB Smart Chain mainnet configuration for fixed USDT and native BNB launch fees.
-const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const FACTORY_V2_ADDRESS = "0x98Df00eeA2F3443F0Ff13b2716570D7751b4e37F";
 
 window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   chainId: 56,
@@ -12,5 +12,5 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   bnbFeeAmount: "0.00431",
   feeTokenAddress: "0x55d398326f99059ff775485246999027b3197955",
   factoryVersion: 2,
-  factoryAddress: ZERO_ADDRESS
+  factoryAddress: FACTORY_V2_ADDRESS
 });
