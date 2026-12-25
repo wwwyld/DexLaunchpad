@@ -1,126 +1,69 @@
-name: Deploy BSC Mainnet TokenFactory
+name: Deploy BSC Mainnet Dual-Payment TokenFactory V2
 
 on:
   workflow_dispatch:
     inputs:
-      creation_fee_wei:
-        description: "Factory token-creation fee in wei (0 means free creation)"
+      owner:
+        description: "Safe-compatible multisig Owner address (threshold >= 2)"
         required: true
-        default: "0"
+        type: string
+      treasury:
+        description: "USDT and BNB fee receiving Treasury address"
+        required: true
+        type: string
+      confirm_deployment:
+        description: "Type DEPLOY to authorize a real BNB Chain mainnet deployment"
+        required: true
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: bsc-mainnet-factory-deploy
+  group: bsc-mainnet-dual-fee-factory-deploy
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy and verify TokenFactory on BSC Mainnet
+    name: Deploy and verify dual-payment Factory V2
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      OWNER: "0x464f877774dcf08ae03bab059979519fc77d5491"
-      DEPLOYER_ADDRESS: "0x464f877774dcf08ae03bab059979519fc77d5491"
-      TREASURY: "0x5f225752674dc8e90460e36a2bfdb3a8c69ea563"
-      CREATION_FEE_WEI: ${{ inputs.creation_fee_wei }}
+      OWNER: ${{ inputs.owner }}
+      TREASURY: ${{ inputs.treasury }}
+      CONFIRM_DEPLOYMENT: ${{ inputs.confirm_deployment }}
+      CREATION_FEE_WEI: "2000000000000000000"
       DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
       BSC_MAINNET_RPC_URL: ${{ secrets.BSC_MAINNET_RPC_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate deployment configuration
+      - name: Validate deployment inputs
         shell: bash
         run: |
           set -euo pipefail
+          [[ "$CONFIRM_DEPLOYMENT" == "DEPLOY" ]] || { echo "::error::Type DEPLOY in confirm_deployment to authorize a real mainnet transaction"; exit 1; }
           test -n "$DEPLOYER_PRIVATE_KEY" || { echo "::error::Missing DEPLOYER_PRIVATE_KEY repository secret"; exit 1; }
           test -n "$BSC_MAINNET_RPC_URL" || { echo "::error::Missing BSC_MAINNET_RPC_URL repository secret"; exit 1; }
-          python3 - <<'PY'
-          import hashlib
-          import os
-          import re
-          import sys
-
-          supplied = os.environ["DEPLOYER_PRIVATE_KEY"].strip()
-          if supplied.startswith(("0x", "0X")):
-              supplied = supplied[2:]
-
-          if re.fullmatch(r"[0-9a-fA-F]{64}", supplied):
-              key = bytes.fromhex(supplied)
-              key_format = "hex"
-          else:
-              alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-              value = 0
-              try:
-                  for char in supplied:
-                      value = value * 58 + alphabet.index(char)
-              except ValueError:
-                  print("::error::DEPLOYER_PRIVATE_KEY is neither 32-byte hex nor raw Base58", file=sys.stderr)
-                  sys.exit(1)
-              body = value.to_bytes((value.bit_length() + 7) // 8, "big") if value else b""
-              leading_zeroes = len(supplied) - len(supplied.lstrip("1"))
-              decoded = b"\x00" * leading_zeroes + body
-              if len(decoded) == 32:
-                  key = decoded
-                  key_format = "raw Base58"
-              elif len(decoded) in (37, 38):
-                  payload, checksum = decoded[:-4], decoded[-4:]
-                  expected_checksum = hashlib.sha256(hashlib.sha256(payload).digest()).digest()[:4]
-                  if checksum != expected_checksum or payload[0] not in (0x80, 0xEF):
-                      print("::error::DEPLOYER_PRIVATE_KEY is not a valid Bitcoin WIF (checksum/network mismatch)", file=sys.stderr)
-                      sys.exit(1)
-                  if len(payload) == 34 and payload[-1] == 0x01:
-                      key = payload[1:33]
-                      key_format = "compressed Bitcoin WIF"
-                  elif len(payload) == 33:
-                      key = payload[1:33]
-                      key_format = "uncompressed Bitcoin WIF"
-                  else:
-                      print("::error::Unsupported Bitcoin WIF payload", file=sys.stderr)
-                      sys.exit(1)
-              else:
-                  print(f"::error::Base58 key decoded to {len(decoded)} bytes; expected a 32-byte raw key or a valid 37/38-byte WIF", file=sys.stderr)
-                  sys.exit(1)
-
-          if len(key) != 32:
-              print("::error::Decoded private key is not exactly 32 bytes", file=sys.stderr)
-              sys.exit(1)
-
-          scalar = int.from_bytes(key, "big")
-          secp256k1_order = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
-          if not 1 <= scalar < secp256k1_order:
-              print("::error::DEPLOYER_PRIVATE_KEY is outside the valid secp256k1 private-key range", file=sys.stderr)
-              sys.exit(1)
-
-          normalized = "0x" + key.hex()
-          print("::add-mask::" + normalized)
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write("DEPLOYER_PRIVATE_KEY=" + normalized + "\n")
-          print(f"Private key format validated ({key_format}); secret value was not printed.")
-          PY
-          [[ "$CREATION_FEE_WEI" =~ ^[0-9]+$ ]] || { echo "::error::creation_fee_wei must be an integer"; exit 1; }
-          test "$OWNER" != "$TREASURY"
-          echo "Owner and Treasury configuration validated."
-          echo "Creation fee (wei): $CREATION_FEE_WEI"
+          [[ "$OWNER" =~ ^0x[0-9a-fA-F]{40}$ ]] || { echo "::error::Invalid OWNER address"; exit 1; }
+          [[ "$TREASURY" =~ ^0x[0-9a-fA-F]{40}$ ]] || { echo "::error::Invalid TREASURY address"; exit 1; }
+          [[ "${OWNER,,}" != "${TREASURY,,}" ]] || { echo "::error::OWNER and TREASURY must differ"; exit 1; }
+          [[ "$CREATION_FEE_WEI" == "2000000000000000000" ]] || exit 1
+          echo "Inputs validated; service fees are fixed at 2 USDT or 0.00431 BNB."
 
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
         with:
           version: stable
 
-      - name: Verify deployer wallet matches configured management address
-        shell: bash
+      - name: Verify RPC is BNB Chain mainnet
         run: |
           set -euo pipefail
-          ACTUAL_DEPLOYER="$(cast wallet address --private-key "$DEPLOYER_PRIVATE_KEY")"
-          [[ "${ACTUAL_DEPLOYER,,}" == "${DEPLOYER_ADDRESS,,}" ]] || { echo "::error::DEPLOYER_PRIVATE_KEY does not belong to the configured management/deployer address"; exit 1; }
-          echo "Deployer wallet address matches configured management address."
+          CHAIN_ID="$(cast chain-id --rpc-url "$BSC_MAINNET_RPC_URL")"
+          test "$CHAIN_ID" = "56" || { echo "::error::RPC is not BNB Chain mainnet"; exit 1; }
 
       - name: Install Solidity dependencies
-        shell: bash
         run: |
           forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
           forge install foundry-rs/forge-std@v1.9.6 --no-commit
@@ -128,40 +71,45 @@ jobs:
       - name: Build and test contracts
         run: |
           forge build
+          forge fmt --check
           forge test -vvv
 
-      - name: Deploy TokenFactory
-        shell: bash
+      - name: Deploy dual-payment Factory V2
         run: |
-          set -euo pipefail
-          forge script script/DeployTokenFactory.s.sol:DeployTokenFactory \
-            --rpc-url "$BSC_MAINNET_RPC_URL" \
-            --broadcast
+          forge script script/DeployTokenFactoryUSDT.s.sol:DeployTokenFactoryUSDT \
+            --rpc-url "$BSC_MAINNET_RPC_URL" --broadcast
 
       - name: Verify deployed Factory on-chain
         shell: bash
         run: |
           set -euo pipefail
-          RUN_FILE="broadcast/DeployTokenFactory.s.sol/56/run-latest.json"
+          RUN_FILE="broadcast/DeployTokenFactoryUSDT.s.sol/56/run-latest.json"
           test -f "$RUN_FILE" || { echo "::error::Foundry broadcast record not found"; exit 1; }
           FACTORY="$(jq -r '[.transactions[] | select(.transactionType == "CREATE") | .contractAddress] | last // empty' "$RUN_FILE")"
-          test -n "$FACTORY" && test "$FACTORY" != "null" || { echo "::error::Could not extract deployed Factory address"; exit 1; }
+          test -n "$FACTORY" && test "$FACTORY" != "null" || { echo "::error::Could not extract Factory address"; exit 1; }
           ACTUAL_OWNER="$(cast call "$FACTORY" "owner()(address)" --rpc-url "$BSC_MAINNET_RPC_URL")"
           ACTUAL_TREASURY="$(cast call "$FACTORY" "treasury()(address)" --rpc-url "$BSC_MAINNET_RPC_URL")"
           ACTUAL_FEE="$(cast call "$FACTORY" "creationFee()(uint256)" --rpc-url "$BSC_MAINNET_RPC_URL")"
+          ACTUAL_MAX="$(cast call "$FACTORY" "MAX_CREATION_FEE()(uint256)" --rpc-url "$BSC_MAINNET_RPC_URL")"
           ACTUAL_VERSION="$(cast call "$FACTORY" "FACTORY_VERSION()(uint256)" --rpc-url "$BSC_MAINNET_RPC_URL")"
-          [[ "${ACTUAL_OWNER,,}" == "${OWNER,,}" ]] || { echo "::error::Factory owner mismatch"; exit 1; }
-          [[ "${ACTUAL_TREASURY,,}" == "${TREASURY,,}" ]] || { echo "::error::Factory Treasury mismatch"; exit 1; }
-          [[ "$ACTUAL_FEE" == "$CREATION_FEE_WEI" ]] || { echo "::error::Factory creation fee mismatch"; exit 1; }
+          ACTUAL_BNB_FEE="$(cast call "$FACTORY" "BNB_CREATION_FEE()(uint256)" --rpc-url "$BSC_MAINNET_RPC_URL")"
+          ACTUAL_TOKEN="$(cast call "$FACTORY" "paymentToken()(address)" --rpc-url "$BSC_MAINNET_RPC_URL")"
+          [[ "${ACTUAL_OWNER,,}" == "${OWNER,,}" ]] || { echo "::error::Owner mismatch"; exit 1; }
+          [[ "${ACTUAL_TREASURY,,}" == "${TREASURY,,}" ]] || { echo "::error::Treasury mismatch"; exit 1; }
+          [[ "$ACTUAL_FEE" == "$CREATION_FEE_WEI" && "$ACTUAL_MAX" == "$CREATION_FEE_WEI" ]] || { echo "::error::Fee mismatch"; exit 1; }
           [[ "$ACTUAL_VERSION" == "2" ]] || { echo "::error::Factory version mismatch"; exit 1; }
+          [[ "$ACTUAL_BNB_FEE" == "4310000000000000" ]] || { echo "::error::Fixed BNB fee mismatch"; exit 1; }
+          [[ "${ACTUAL_TOKEN,,}" == "0x55d398326f99059ff775485246999027b3197955" ]] || { echo "::error::Payment token mismatch"; exit 1; }
           {
-            echo "## BSC Mainnet TokenFactory deployment"
+            echo "## BNB Chain dual-payment Factory V2 deployment"
             echo ""
             echo "- Factory: `$FACTORY`"
             echo "- Owner: `$ACTUAL_OWNER`"
             echo "- Treasury: `$ACTUAL_TREASURY`"
-            echo "- Creation fee (wei): `$ACTUAL_FEE`"
-            echo "- Factory version: `$ACTUAL_VERSION`"
+            echo "- USDT fee: `$ACTUAL_FEE` (2 USDT)"
+            echo "- BNB fee: `$ACTUAL_BNB_FEE` (0.00431 BNB)"
+            echo "- Payment token: `$ACTUAL_TOKEN`"
+            echo "- Version: `$ACTUAL_VERSION`"
             echo "- Explorer: https://bscscan.com/address/$FACTORY"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "Factory deployed and verified: $FACTORY"
+          echo "Dual-payment Factory V2 deployed and verified: $FACTORY"

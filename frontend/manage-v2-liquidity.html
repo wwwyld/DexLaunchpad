@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07110f">
+  <title>DexLaunchpad · 管理 V2 流动性</title>
+  <link rel="stylesheet" href="./create-token.css">
+  <script type="module" src="./manage-v2-liquidity.js?v=1"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./index.html"><span class="brand-mark">D</span> DexLaunchpad</a>
+      <nav class="topbar-nav">
+        <a href="./index.html">首页</a><a href="./create-token.html">一键发币</a>
+        <a href="./create-liquidity.html">创建流动性</a>
+        <a class="current-link" href="./manage-v2-liquidity.html">管理 V2 LP</a>
+        <a href="./manage-liquidity.html">V4 LP NFT</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到深色主题"><span id="theme-icon">☾</span><span id="theme-label">浅色</span></button>
+      </nav>
+    </header>
+    <section class="hero">
+      <p class="eyebrow"><span></span> PANCAKESWAP V2 / POSITION MANAGEMENT</p>
+      <h1>管理你的 <em>V2 流动性。</em></h1>
+      <p class="subtitle">V2 LP 是钱包持有的 ERC-20 代币，不是 NFT。输入代币合约地址，读取对应 Pair、LP 余额和可赎回资产。</p>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><span class="panel-kicker">BSC MAINNET · PANCAKESWAP V2</span><h2>读取 LP 资产</h2><p>只读取当前连接钱包自己的 LP 余额。撤出前会重新核对余额、池子储备和授权状态。</p></div><span class="step">V2 / LP</span></div>
+      <label>项目代币合约地址<input id="token-address" inputmode="text" autocomplete="off" spellcheck="false" placeholder="输入 BSC 代币合约地址" required></label>
+      <p id="token-metadata" class="field-hint" aria-live="polite">输入代币地址后，读取代币名称和交易对。</p>
+      <div class="wallet-row"><button class="secondary" id="connect-button" type="button">连接钱包</button><span id="wallet-status">尚未连接钱包</span></div>
+      <button class="primary" id="load-button" type="button" disabled>读取 V2 LP 余额</button>
+      <div id="position-details" class="result" hidden></div>
+      <div class="divider"></div>
+      <h2>撤出流动性</h2>
+      <label>撤出 LP 比例
+        <select id="withdraw-percent">
+          <option value="25">25%</option><option value="50">50%</option>
+          <option value="75">75%</option><option value="100" selected>100%（全部撤出）</option>
+        </select>
+      </label>
+      <div class="fee-row"><span>预计收回</span><strong id="withdraw-preview">读取 LP 后计算</strong></div>
+      <button class="primary" id="withdraw-button" type="button" disabled>授权并撤出流动性</button>
+      <div id="status" class="status" role="status" aria-live="polite">请连接钱包并输入代币地址。页面仅支持 PancakeSwap V2 的 Token/WBNB Pair。</div>
+    </section>
+    <section class="notice">
+      <strong>撤出流程</strong>
+      <p>首次撤出通常需要两笔交易：先授权 Pair LP 代币给 Router，再调用 removeLiquidityETH 撤出。LP 授权不等于转走资产；撤出后 Token 和 BNB 直接返回当前钱包。两笔交易都需要你在钱包确认。</p>
+    </section>
+    <section class="notice">
+      <strong>风险边界</strong>
+      <p>页面使用 0.5% 最低收回滑点保护，并检查 Gas 余额。当前不支持转账税、黑名单、反机器人、rebasing 或其他非标准 ERC-20 代币。尤其注意：标准 Router 的最低到账检查不等于扣除转账税后的钱包净到账保证；税费代币可能少到账或导致交易失败。</p>
+      <p>页面通过交易前后钱包余额差估算实际到账；如果同一时间发生其他转账、分红或余额重基，该差值可能无法准确归因于本次撤出。请以区块浏览器交易详情和代币 Transfer 事件为准。撤出会销毁对应 LP 份额，不能撤回。</p>
+    </section>
+    <footer>DexLaunchpad · BNB Chain</footer>
+  </main>
+  <script src="./theme.js"></script>
+</body>
+</html>

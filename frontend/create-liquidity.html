@@ -6,18 +6,18 @@
   <meta name="theme-color" content="#07110f">
   <title>DexLaunchpad · 添加代币流动性</title>
   <link rel="stylesheet" href="./create-token.css">
-  <script type="module" src="./create-liquidity.js?v=dynamic-token-meta-4"></script>
+  <script type="module" src="./create-liquidity.js?v=pool-race-guard-6"></script>
 </head>
 <body>
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="./index.html"><span class="brand-mark">D</span> DexLaunchpad</a>
-      <nav class="topbar-nav"><a href="./index.html">首页</a><a href="./create-token.html">一键发币</a><a class="current-link" href="./create-liquidity.html">添加流动性</a><span class="network">PancakeSwap V2</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到浅色主题"><span id="theme-icon">☼</span><span id="theme-label">深色</span></button></nav>
+      <nav class="topbar-nav"><a href="./index.html">首页</a><a href="./create-token.html">一键发币</a><a class="current-link" href="./create-liquidity.html">添加流动性</a><a href="./manage-v2-liquidity.html">管理 V2 LP</a><a href="./manage-liquidity.html">V4 LP NFT</a><span class="network">PancakeSwap V2</span><button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到浅色主题"><span id="theme-icon">☼</span><span id="theme-label">深色</span></button></nav>
     </header>
     <section class="hero">
       <p class="eyebrow"><span></span> PROJECT LAUNCH / STEP 02</p>
       <h1><span id="token-display-name">添加代币</span>，<em>创建初始流动性。</em></h1>
-      <p class="subtitle">复用 PIPU 项目已采用的 PancakeSwap V2 Router02 加池流程。LP 代币直接发给你的 OKX 钱包。</p>
+      <p class="subtitle">使用 PancakeSwap V2 Router02 添加代币/WBNB 流动性。LP 代币直接发给当前连接的钱包。</p>
       <div class="progress-track" aria-label="项目启动流程"><span class="progress-active"></span><span class="progress-active"></span><span></span></div>
       <div class="progress-labels"><b>代币部署</b><b>添加流动性</b><span>开放交易</span></div>
     </section>
@@ -45,7 +45,11 @@
     </section>
     <section class="notice">
       <strong>金额说明</strong>
-      <p>按当前参考汇率约 ¥3,005.88 / BNB 估算，10 元约为 0.003327 BNB。加池时市场价格会变化，Gas 另计。若已存在活跃池且价格与目标比例偏差超过 1%，页面会停止，避免按错误价格加池。</p>
+      <p>BNB 价格会实时变化。本页面不提供固定法币估值；请在钱包确认前核对投入金额与当前市场价格。Gas 另计。若已存在活跃池且价格与目标比例偏差超过 1%，页面会停止，避免按错误价格加池。</p>
+    </section>
+    <section class="notice">
+      <strong>代币兼容性警告</strong>
+      <p>当前加池流程使用 PancakeSwap V2 标准 Router02，不保证支持转账税、反射分红、自动 rebasing、黑名单或转账限制代币。此类代币可能导致实际入池数量与页面估算不同，甚至交易回滚。请优先使用无转账税、标准 ERC-20 行为的代币；签名前务必核对钱包交易详情。</p>
     </section>
     <footer>DexLaunchpad · BNB Chain</footer>
   </main>
