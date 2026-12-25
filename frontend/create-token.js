@@ -22,10 +22,6 @@ const USDT_ABI = [
   "function allowance(address,address) view returns (uint256)",
   "function approve(address,uint256) returns (bool)"
 ];
-const SAFE_ABI = [
-  "function getThreshold() view returns (uint256)",
-  "function getOwners() view returns (address[])"
-];
 const TOKEN_ABI = [
   "function name() view returns (string)",
   "function symbol() view returns (string)",
@@ -83,18 +79,10 @@ async function validateFactory() {
       ownerAddress === ethers.getAddress(treasury)) {
     throw new Error("Factory Owner 或 Treasury 配置无效");
   }
-  if (await provider.getCode(ownerAddress) === "0x") {
-    throw new Error("Factory Owner 不是多签合约，已阻止发币");
-  }
-  let safeThreshold, safeOwners;
-  try {
-    const safe = new ethers.Contract(ownerAddress, SAFE_ABI, provider);
-    [safeThreshold, safeOwners] = await Promise.all([safe.getThreshold(), safe.getOwners()]);
-  } catch {
-    throw new Error("Factory Owner 不兼容 Safe 多签接口，已阻止发币");
-  }
-  if (safeThreshold < 2n || safeThreshold > BigInt(safeOwners.length)) {
-    throw new Error("Factory Owner 多签阈值低于 2 或配置无效，已阻止发币");
+  const ownerCode = await provider.getCode(ownerAddress);
+  const ownerIsEoa = ownerCode === "0x" || /^0xef0100[0-9a-f]{40}$/i.test(ownerCode);
+  if (!ownerIsEoa) {
+    throw new Error("Factory Owner 必须是普通钱包或 EIP-7702 委托钱包，不能是普通合约钱包");
   }
   usdt = new ethers.Contract(paymentToken, USDT_ABI, signer);
   const [symbol, decimals] = await Promise.all([usdt.symbol(), usdt.decimals()]);
