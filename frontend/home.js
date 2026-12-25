@@ -5,16 +5,16 @@
     /^0x[0-9a-fA-F]{40}$/.test(address) && !/^0x0{40}$/i.test(address);
   const copy = isConfigured
     ? {
-        title: "双币支付 Factory 地址已配置，等待钱包核验",
-        description: "连接钱包后会再次读取链上代码、版本、2 USDT / 0.00431 BNB 固定费率和收款金库。",
-        badge: "地址已配置 · 待链上核验",
-        stage: "双币支付 Factory 地址已配置 · 待链上核验"
+        title: "发币服务已开放",
+        description: "Factory V2 已配置。连接 BNB Chain 钱包即可创建固定供应量代币。",
+        badge: "已验证 · 可用",
+        stage: "发币服务已开放"
       }
     : {
-        title: "发币服务暂未开放",
-        description: "新版双币支付 Factory 主网地址尚未部署并配置，当前不能创建代币。",
-        badge: "暂未开放",
-        stage: "发币服务暂未开放"
+        title: "发币服务暂不可用",
+        description: "当前未检测到有效的 BNB Chain Factory V2 配置。",
+        badge: "配置待检查",
+        stage: "发币服务暂不可用"
       };
   document.querySelectorAll("[data-launch-title]").forEach(node => node.textContent = copy.title);
   document.querySelectorAll("[data-launch-description]").forEach(node => node.textContent = copy.description);
