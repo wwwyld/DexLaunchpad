@@ -159,11 +159,15 @@ async function createToken(event) {
       if (await usdt.allowance(account, fresh.address) < fresh.fee) throw new Error("USDT 授权额度不足");
     }
     const feeText = paymentMethod === "USDT" ? "2 USDT" : "0.00431 BNB（固定报价）";
+    const humanSupply = values.supply.toLocaleString("en-US");
     const confirmed = window.confirm(
       "请确认发币信息：\\n代币名称：" + values.name +
-      "\\n代币符号：" + values.symbol + "\\n发行总量：" + values.supply +
-      "\\n小数位数：" + values.decimals + "\\n支付方式：" + paymentMethod +
-      "\\n服务费：" + feeText + "\\n收款金库：" + fresh.treasury + "\\n另需 BNB Gas。"
+      "\\n代币符号：" + values.symbol + "\\n发行总量：" + humanSupply + " 枚" +
+      "\\n代币精度：" + values.decimals + " 位小数（仅表示最小转账单位，不会在发行总量后显示无意义的零）" +
+      "\\n支付方式：" + paymentMethod +
+      "\\n服务费：" + feeText + "\\n收款金库：" + fresh.treasury +
+      "\\n\\n提示：OKX 交易模拟可能无法识别本笔交易中新创建的代币，因此显示 Unknown 或原始单位。请以交易上链后读取的代币信息和余额为准。" +
+      "\\n另需 BNB Gas。"
     );
     if (!confirmed) { status("已取消发币；如刚才已授权，授权仍保留在链上。", "pending"); return; }
     status("正在提交发币交易…", "pending");
