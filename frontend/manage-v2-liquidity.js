@@ -98,11 +98,11 @@ function renderPosition() {
   const lines=[
     ["项目代币",p.name+"（"+p.symbol+"）"],
     ["V2 Pair",p.pairAddress],
-    ["钱包 LP 余额",ethers.formatEther(p.lpBalance)],
-    ["LP 总供应量",ethers.formatEther(p.totalSupply)],
+    ["钱包 LP 余额",formatDisplayAmount(p.lpBalance,18)],
+    ["LP 总供应量",formatDisplayAmount(p.totalSupply,18)],
     ["当前份额",(p.lpBalance*10000n/p.totalSupply/100n).toString()+"."+((p.lpBalance*10000n/p.totalSupply)%100n).toString().padStart(2,"0")+"%"],
-    ["按当前储备可赎回",ethers.formatUnits(p.amountToken,p.decimals)+" "+p.symbol+" + "+ethers.formatEther(p.amountBnb)+" BNB"],
-    ["LP Router 授权",ethers.formatEther(p.lpAllowance)+" LP"]
+    ["按当前储备可赎回",formatDisplayAmount(p.amountToken,p.decimals)+" "+p.symbol+" + "+ethers.formatEther(p.amountBnb)+" BNB"],
+    ["LP Router 授权",formatDisplayAmount(p.lpAllowance,18)+" LP"]
   ];
   for(const [label,value] of lines){
     const row=document.createElement("p"),strong=document.createElement("strong");
@@ -119,7 +119,7 @@ function updatePreview() {
   const lp=position.lpBalance*BigInt(percent)/100n;
   const token=lp*position.reserveToken/position.totalSupply;
   const bnb=lp*position.reserveWbnb/position.totalSupply;
-  $("withdraw-preview").textContent=ethers.formatUnits(token,position.decimals)+" "+position.symbol+" + "+ethers.formatEther(bnb)+" BNB";
+  $("withdraw-preview").textContent=formatDisplayAmount(token,position.decimals)+" "+position.symbol+" + "+ethers.formatEther(bnb)+" BNB";
 }
 async function withdraw() {
   if (withdrawing) return;
@@ -260,7 +260,7 @@ async function withdraw() {
     await readPositionAfterWithdraw(fresh.tokenAddress);
     const receivedText=receivedToken===null||receivedBnb===null
       ?"交易已成功，但钱包余额同时发生其他变化，无法准确拆分本次到账金额。"
-      :"到账估算（按交易前后钱包余额净变化，BNB 已加回本次 Gas）："+ethers.formatUnits(receivedToken,fresh.decimals)+" "+fresh.symbol+" + "+ethers.formatEther(receivedBnb)+" BNB。注意：若交易前后有其他转账、重基准或反射分红，这个余额差额不等于本笔交易的精确事件金额。";
+      :"到账估算（按交易前后钱包余额净变化，BNB 已加回本次 Gas）："+formatDisplayAmount(receivedToken,fresh.decimals)+" "+fresh.symbol+" + "+ethers.formatEther(receivedBnb)+" BNB。注意：若交易前后有其他转账、重基准或反射分红，这个余额差额不等于本笔交易的精确事件金额。";
     status("撤出成功！"+receivedText+" 交易："+tx.hash,"success");
   } catch(e) {
     status(e?.shortMessage||e?.reason||e?.message||"撤出失败","error");
