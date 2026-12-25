@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       owner:
-        description: "Regular wallet (EOA) Factory Owner address"
+        description: "Regular EOA or EIP-7702 delegated EOA Factory Owner address"
         required: true
         type: string
       treasury:
