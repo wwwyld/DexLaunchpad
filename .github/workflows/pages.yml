@@ -36,16 +36,19 @@ jobs:
         with:
           version: stable
 
-      - name: Build direct LaunchToken deployment artifact
+      - name: Build browser deployment artifacts
         run: |
           forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
-          forge build src/token/LaunchToken.sol
-          artifact="$(find out -type f -name 'LaunchToken.json' -print -quit)"
-          test -n "$artifact"
-          cp "$artifact" frontend/LaunchToken.json
-          node -e "const a=require('./frontend/LaunchToken.json'); if(!Array.isArray(a.abi)||!a.bytecode?.object) process.exit(1); console.log('LaunchToken ABI and bytecode verified')"
+          forge build src/token/LaunchToken.sol src/factory/TokenFactoryUSDT.sol
+          launch_artifact="$(find out -type f -path '*/LaunchToken.json' -print -quit)"
+          factory_artifact="$(find out -type f -path '*/TokenFactoryUSDT.json' -print -quit)"
+          test -n "$launch_artifact"
+          test -n "$factory_artifact"
+          cp "$launch_artifact" frontend/LaunchToken.json
+          cp "$factory_artifact" frontend/TokenFactoryUSDT.json
+          node -e "for (const f of ['frontend/LaunchToken.json','frontend/TokenFactoryUSDT.json']) { const a=require('./'+f); if(!Array.isArray(a.abi)||!a.bytecode?.object?.startsWith('0x')) process.exit(1); } console.log('LaunchToken and Factory ABI/bytecode verified')"
 
-      - name: Validate website and browser deployment script
+      - name: Validate website and browser deployment scripts
         run: |
           test -f frontend/index.html
           test -f frontend/create-token.html
