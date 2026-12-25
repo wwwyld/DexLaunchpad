@@ -30,6 +30,17 @@ const PAIR_ABI = [
 
 let provider, signer, account;
 
+function formatDisplayAmount(rawAmount, decimals) {
+  const amount = BigInt(rawAmount);
+  const precision = BigInt(decimals);
+  if (precision < 0n || precision > 36n) throw new Error("代币精度超出显示范围");
+  const unit = 10n ** precision;
+  const hundredths = (amount * 100n + unit / 2n) / unit;
+  const whole = (hundredths / 100n).toLocaleString("en-US");
+  const fraction = (hundredths % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return fraction ? whole + "." + fraction : whole;
+}
+
 function status(message, kind = "") {
   $("status").textContent = message;
   $("status").dataset.kind = kind;
@@ -148,7 +159,7 @@ async function addLiquidity(event) {
       throw new Error("PancakeSwap Router 的 Factory/WBNB 校验失败");
     }
     if (tokenBalance < tokenAmount) {
-      throw new Error("当前钱包 " + name + "（" + symbol + "）余额不足：需要 " + tokenAmountText + " " + symbol + "，当前 " + ethers.formatUnits(tokenBalance, tokenDecimals) + " " + symbol + "。请确认输入的代币合约地址及钱包余额。");
+      throw new Error("当前钱包 " + name + "（" + symbol + "）余额不足：需要 " + tokenAmountText + " " + symbol + "，当前 " + formatDisplayAmount(tokenBalance, tokenDecimals) + " " + symbol + "。请确认输入的代币合约地址及钱包余额。");
     }
 
     let expectedToken = tokenAmount;
@@ -335,11 +346,11 @@ async function addLiquidity(event) {
     const lpMinted = lpAfter - lpBefore;
     if (lpMinted <= 0n) throw new Error("交易已确认，但未检测到当前钱包 LP 余额增加；请勿重复提交");
     setResult([
-      "流动性添加成功：" + ethers.formatUnits(expectedToken, tokenDecimals) + " " + symbol + " / " + ethers.formatEther(expectedBnb) + " BNB",
+      "流动性添加成功：" + formatDisplayAmount(expectedToken, tokenDecimals) + " " + symbol + " / " + ethers.formatEther(expectedBnb) + " BNB",
       "交易对：" + symbol + " / WBNB",
       "Pair 合约：" + finalPair,
-      "当前池储备：" + ethers.formatUnits(reserveToken, tokenDecimals) + " " + symbol + " / " + ethers.formatEther(reserveWbnb) + " WBNB",
-      "LP 已发给当前钱包：" + ethers.formatEther(lpMinted)
+      "当前池储备：" + formatDisplayAmount(reserveToken, tokenDecimals) + " " + symbol + " / " + ethers.formatEther(reserveWbnb) + " WBNB",
+      "LP 已发给当前钱包：" + formatDisplayAmount(lpMinted, 18)
     ], tx.hash);
     status("成功！PancakeSwap V2 流动性已上链，LP 代币直接归当前 OKX 钱包。", "success");
   } catch (error) {
