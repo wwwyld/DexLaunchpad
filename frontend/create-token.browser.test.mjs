@@ -18,7 +18,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const browser = await chromium.launch({ headless: true });
-const configSource = await readFile(path.join(root, "frontend/config.js"), "utf8");
+const configSource = (await readFile(path.join(root, "frontend/config.js"), "utf8")).replace(/0x98Df00eeA2F3443F0Ff13b2716570D7751b4e37F/i, "0x0000000000000000000000000000000000000000");
 const mock = `
 export const ethers = {
   ZeroAddress: "0x0000000000000000000000000000000000000000",
@@ -47,13 +47,15 @@ try {
     };
   });
   await page.goto("http://127.0.0.1:" + server.address().port + "/frontend/create-token.html");
-  assert.equal(await page.locator("#fee-method option").count(), 2);
-  assert.equal(await page.locator("#fee-method option[value=\"USDT\"]").textContent(), "USDT · 2 USDT");
-  assert.match(await page.locator("#fee-method option[value=\"BNB\"]").textContent(), /0\.00431 BNB/);
-  await page.locator("#fee-method").selectOption("BNB");
-  assert.equal(await page.locator("#create-button").textContent(), "创建代币并支付 0.00431 BNB");
-  await page.locator("#fee-method").selectOption("USDT");
-  assert.equal(await page.locator("#create-button").textContent(), "创建代币并支付 2 USDT");
+  assert.equal(await page.locator("[data-payment]").count(), 2);
+  assert.match(await page.locator('[data-payment="USDT"]').textContent(), /2 USDT/);
+  assert.match(await page.locator('[data-payment="BNB"]').textContent(), /0\.00431 BNB/);
+  await page.locator('[data-payment="BNB"]').click();
+  assert.equal(await page.locator('[data-payment="BNB"]').getAttribute("aria-pressed"), "true");
+  assert.match(await page.locator("#payment-hint").textContent(), /无需 USDT 授权/);
+  await page.locator('[data-payment="USDT"]').click();
+  assert.equal(await page.locator('[data-payment="USDT"]').getAttribute("aria-pressed"), "true");
+  assert.match(await page.locator("#payment-hint").textContent(), /授权 2 USDT/);
   assert.equal(await page.locator("#create-button").isDisabled(), true);
   await page.locator("#connect-button").click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("尚未部署并配置"));

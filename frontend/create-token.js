@@ -30,6 +30,7 @@ const TOKEN_ABI = [
   "function balanceOf(address) view returns (uint256)"
 ];
 let wallet, provider, signer, account, factory, usdt;
+let selectedPaymentMethod = "USDT";
 document.querySelector(".network").textContent = cfg.chainName || "BNB Smart Chain";
 
 function status(message, kind = "") {
@@ -111,7 +112,7 @@ async function connectWallet() {
   try {
     await validateFactory();
     $("create-button").disabled = false;
-    $("create-button").textContent = $("fee-method").value === "USDT" ? "创建代币并支付 2 USDT" : "创建代币并支付 0.00431 BNB";
+    $("create-button").textContent = selectedPaymentMethod === "USDT" ? "创建代币并支付 2 USDT" : "创建代币并支付 0.00431 BNB";
     status("链、Factory V2、USDT 地址及两种收费金额检查通过。", "success");
   } catch (e) {
     $("create-button").disabled = true;
@@ -129,7 +130,7 @@ async function createToken(event) {
     await ensureBsc();
     const values = validateForm();
     const info = await validateFactory();
-    const paymentMethod = $("fee-method").value;
+    const paymentMethod = selectedPaymentMethod;
 
     if (paymentMethod === "USDT") {
       const balance = await usdt.balanceOf(account);
@@ -212,8 +213,21 @@ $("connect-button").addEventListener("click", async () => {
 });
 $("create-form").addEventListener("submit", createToken);
 $("creation-fee").textContent = "USDT：2 USDT；BNB：0.00431 BNB（另需 Gas）";
-$("fee-method").addEventListener("change", () => {
-  $("create-button").textContent = $("fee-method").value === "USDT" ? "创建代币并支付 2 USDT" : "创建代币并支付 0.00431 BNB";
+document.querySelectorAll("[data-payment]").forEach((button) => {
+  button.addEventListener("click", () => {
+    selectedPaymentMethod = button.dataset.payment;
+    document.querySelectorAll("[data-payment]").forEach((option) => {
+      const active = option === button;
+      option.classList.toggle("is-active", active);
+      option.setAttribute("aria-pressed", String(active));
+    });
+    $("payment-hint").textContent = selectedPaymentMethod === "USDT"
+      ? "使用 USDT 支付，需要授权 2 USDT。"
+      : "使用 BNB 支付，直接扣除固定 0.00431 BNB，无需 USDT 授权；Gas 另计。";
+    $("create-button").textContent = selectedPaymentMethod === "USDT"
+      ? "创建代币并支付 2 USDT"
+      : "创建代币并支付 0.00431 BNB";
+  });
 });
 $("create-button").disabled = true;
 $("create-button").textContent = "连接钱包后创建";
