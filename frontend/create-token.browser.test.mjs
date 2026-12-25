@@ -58,7 +58,7 @@ try {
   assert.match(await page.locator("#payment-hint").textContent(), /授权 2 USDT/);
   assert.equal(await page.locator("#create-button").isDisabled(), true);
   await page.locator("#connect-button").click();
-  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("尚未部署或配置"));
+  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("尚未部署并配置"));
   assert.equal(await page.locator("#create-button").isDisabled(), true);
   console.log("Token launch browser safety test passed: zero Factory address remains fail-closed.");
   await page.close();
