@@ -34,7 +34,7 @@
           <label>发行总量<input id="token-supply" inputmode="numeric" type="text" pattern="[0-9]+" min="1" value="2400000" required></label>
           <label>小数位数<select id="token-decimals"><option selected>18</option><option>9</option><option>6</option><option>0</option></select></label>
         </div>
-        <div class="payment-method" role="group" aria-label="选择支付方式"><span class="payment-label">支付方式</span><div class="payment-options"><button type="button" class="payment-option is-active" data-payment="USDT" aria-pressed="true">USDT <small>2 USDT</small></button><button type="button" class="payment-option" data-payment="BNB" aria-pressed="false">BNB <small>0.00431 BNB</small></button></div><p class="payment-hint" id="payment-hint">使用 USDT 支付，需要授权 2 USDT。</p></div>
+        <div class="payment-method" role="group" aria-label="选择支付方式"><span class="payment-label">支付方式</span><div class="payment-options"><button type="button" class="payment-option is-active" data-payment="USDT" aria-pressed="true">USDT <small>2 USDT</small></button><button type="button" class="payment-option" data-payment="BNB" aria-pressed="false">BNB <small>0.00431 BNB</small></button></div><p class="payment-hint" id="payment-hint">使用 USDT 支付，需要授权 2 USDT。</p><p class="payment-hint">提示：OKX 可能无法在交易确认页识别本次新创建的代币，显示 Unknown 或原始整数。发行量以本页交易成功后读取的链上 decimals 和余额为准；不要仅凭钱包模拟页的 Unknown 数字判断实际发行量。</p></div>
         <div class="fee-row"><span>发币服务费</span><strong id="creation-fee">USDT：2 USDT；BNB：0.00431 BNB（另需 Gas）</strong></div>
         <div class="fee-row"><span>收款金库</span><strong id="treasury-address">连接并读取链上地址</strong></div>
         <button class="primary" id="create-button" type="submit" disabled>连接钱包后创建并支付 2 USDT</button>
