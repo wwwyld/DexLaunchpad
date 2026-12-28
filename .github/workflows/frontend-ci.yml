@@ -26,6 +26,7 @@ jobs:
           test -f frontend/config.js
           test -f frontend/create-token.html
           test -f frontend/create-token.js
+          test -f frontend/create-token.browser.test.mjs
           test -f frontend/create-liquidity.html
           test -f frontend/create-liquidity.js
           test -f frontend/manage-v2-liquidity.html
@@ -36,6 +37,12 @@ jobs:
           node --check frontend/theme.js
           node --check frontend/home.js
           node --input-type=module --check < frontend/create-token.js
+          node --check frontend/create-token.browser.test.mjs
           node --input-type=module --check < frontend/create-liquidity.js
           node --input-type=module --check < frontend/manage-liquidity.js
           node --input-type=module --check < frontend/manage-v2-liquidity.js
+      - name: Run direct-deployment browser test
+        run: |
+          npm install --no-save playwright@1.52.0
+          npx playwright install --with-deps chromium
+          node frontend/create-token.browser.test.mjs
