@@ -1,4 +1,6 @@
-// BNB Smart Chain mainnet configuration for fixed USDT and native BNB launch fees.
+// BNB Smart Chain mainnet configuration. The existing Factory V2 remains available
+// for legacy integrations; the create-token page deploys LaunchToken directly and does
+// not call the Factory or use any of its fee settings.
 const FACTORY_V2_ADDRESS = "0x98Df00eeA2F3443F0Ff13b2716570D7751b4e37F";
 
 window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
@@ -12,5 +14,6 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   bnbFeeAmount: "0.00431",
   feeTokenAddress: "0x55d398326f99059ff775485246999027b3197955",
   factoryVersion: 2,
-  factoryAddress: FACTORY_V2_ADDRESS
+  factoryAddress: FACTORY_V2_ADDRESS,
+  platformCreationFee: "0"
 });

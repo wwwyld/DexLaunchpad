@@ -1,10 +1,20 @@
 name: Deploy GitHub Pages
 
 on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "contracts/**"
+      - "remappings.txt"
+      - "foundry.toml"
+      - ".github/workflows/pages.yml"
   push:
     branches: [main]
     paths:
       - "frontend/**"
+      - "contracts/**"
+      - "remappings.txt"
+      - "foundry.toml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,12 +37,25 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: Compile direct-deployment token artifact
+        run: |
+          forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
+          forge build contracts/LaunchToken.sol
+          artifact="$(find out -type f -name 'LaunchToken.json' -print -quit)"
+          test -n "$artifact"
+          cp "$artifact" frontend/LaunchToken.json
+          node -e "const a=require('./frontend/LaunchToken.json'); if(!Array.isArray(a.abi)||!a.bytecode?.object?.startsWith('0x')||a.bytecode.object.length<1000) process.exit(1); console.log('LaunchToken ABI and creation bytecode verified')"
       - name: Validate static frontend
         run: |
           test -f frontend/index.html
           test -f frontend/create-token.html
           test -f frontend/create-liquidity.html
           test -f frontend/manage-v2-liquidity.html
+          test -s frontend/LaunchToken.json
           node --check frontend/config.js
           node --check frontend/theme.js
           node --check frontend/home.js
@@ -47,6 +70,7 @@ jobs:
           path: frontend
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

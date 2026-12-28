@@ -20,12 +20,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: Compile LaunchToken and verify deployment artifact
+        run: |
+          forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
+          forge build contracts/LaunchToken.sol
+          artifact="$(find out -type f -name 'LaunchToken.json' -print -quit)"
+          test -n "$artifact"
+          node -e "const a=require('./' + process.argv[1]); if(!Array.isArray(a.abi)||!a.bytecode?.object?.startsWith('0x')||a.bytecode.object.length<1000) process.exit(1); console.log('Solidity compile and bytecode verification passed')" "$artifact"
       - name: Validate production frontend assets
         run: |
           test -f frontend/index.html
           test -f frontend/config.js
           test -f frontend/create-token.html
           test -f frontend/create-token.js
+          test -f frontend/create-token.browser.test.mjs
           test -f frontend/create-liquidity.html
           test -f frontend/create-liquidity.js
           test -f frontend/manage-v2-liquidity.html
@@ -36,6 +48,12 @@ jobs:
           node --check frontend/theme.js
           node --check frontend/home.js
           node --input-type=module --check < frontend/create-token.js
+          node --check frontend/create-token.browser.test.mjs
           node --input-type=module --check < frontend/create-liquidity.js
           node --input-type=module --check < frontend/manage-liquidity.js
           node --input-type=module --check < frontend/manage-v2-liquidity.js
+      - name: Run direct-deployment browser test
+        run: |
+          npm install --no-save playwright@1.52.0
+          npx playwright install --with-deps chromium
+          node frontend/create-token.browser.test.mjs
