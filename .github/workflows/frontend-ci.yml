@@ -20,6 +20,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: Compile LaunchToken and verify deployment artifact
+        run: |
+          forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
+          forge build contracts/LaunchToken.sol
+          artifact="$(find out -type f -name 'LaunchToken.json' -print -quit)"
+          test -n "$artifact"
+          node -e "const a=require('./' + process.argv[1]); if(!Array.isArray(a.abi)||!a.bytecode?.object?.startsWith('0x')||a.bytecode.object.length<1000) process.exit(1); console.log('Solidity compile and bytecode verification passed')" "$artifact"
       - name: Validate production frontend assets
         run: |
           test -f frontend/index.html
