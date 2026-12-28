@@ -52,6 +52,7 @@ jobs:
       - name: Validate static frontend
         run: |
           test -f frontend/index.html
+          test -s frontend/home.css
           test -f frontend/create-token.html
           test -f frontend/create-liquidity.html
           test -f frontend/manage-v2-liquidity.html
