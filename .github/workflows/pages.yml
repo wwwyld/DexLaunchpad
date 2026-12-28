@@ -7,6 +7,7 @@ on:
       - "frontend/**"
       - "contracts/**"
       - "remappings.txt"
+      - "foundry.toml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
