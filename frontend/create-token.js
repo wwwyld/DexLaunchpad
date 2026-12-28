@@ -11,6 +11,7 @@ const TOKEN_ABI = [
 ];
 let wallet, provider, signer, account;
 let launchArtifactPromise;
+let artifactReady = false;
 
 document.querySelector(".network").textContent = cfg.chainName || "BNB Smart Chain";
 
@@ -55,9 +56,11 @@ async function loadLaunchArtifact() {
             !bytecode.startsWith("0x") || bytecode.length < 1000) {
           throw new Error("代币合约部署文件不完整，已停止交易");
         }
+        artifactReady = true;
         return artifact;
       })
       .catch((error) => {
+        artifactReady = false;
         launchArtifactPromise = null;
         throw error;
       });
@@ -178,7 +181,7 @@ async function createToken(event) {
   } catch (error) {
     status(error?.shortMessage || error?.reason || error?.message || "创建失败", "error");
   } finally {
-    $("create-button").disabled = !signer;
+    $("create-button").disabled = !signer || !artifactReady;
   }
 }
 $("connect-button").addEventListener("click", async () => {
