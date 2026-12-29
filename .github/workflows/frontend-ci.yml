@@ -39,6 +39,14 @@ jobs:
       - name: Validate production frontend assets
         run: |
           test -f frontend/index.html
+          test -f frontend/discover.html
+          test -s frontend/discover.css
+          test -s frontend/discover.js
+          test -s frontend/analytics.js
+          test -s frontend/robots.txt
+          test -s frontend/sitemap.xml
+          node --check frontend/analytics.js
+          node --check frontend/discover.js
           test -f frontend/config.js
           test -s frontend/verification/LaunchToken.standard-input.json
           test -s frontend/verification/manifest.json
