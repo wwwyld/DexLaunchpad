@@ -12,6 +12,7 @@ const TOKEN_ABI = [
 let wallet, provider, signer, account;
 let launchArtifactPromise;
 let artifactReady = false;
+let deploymentCompleted = false;
 
 document.querySelector(".network").textContent = cfg.chainName || "BNB Smart Chain";
 
@@ -104,6 +105,9 @@ async function createToken(event) {
   event.preventDefault();
   $("create-button").disabled = true;
   $("result").hidden = true;
+  let submittedTxHash = "";
+  let deployedTokenAddress = "";
+  let deploymentReceipt = null;
   try {
     if (!signer) await connectWallet();
     if (!signer) throw new Error("钱包连接失败");
@@ -145,11 +149,17 @@ async function createToken(event) {
     );
     const tx = token.deploymentTransaction();
     if (!tx) throw new Error("钱包未返回部署交易，请检查钱包状态");
+    submittedTxHash = tx.hash;
     status("交易已提交，等待 BNB Chain 确认…", "pending");
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error("代币部署交易未成功确认");
+    deploymentReceipt = receipt;
+    deploymentCompleted = true;
+    deployedTokenAddress = receipt.contractAddress
+      ? ethers.getAddress(receipt.contractAddress)
+      : ethers.getAddress(await token.getAddress());
     await token.waitForDeployment();
-    const tokenAddress = ethers.getAddress(await token.getAddress());
+    const tokenAddress = deployedTokenAddress;
     if (await provider.getCode(tokenAddress) === "0x") {
       throw new Error("交易成功但未检测到代币合约代码，请保留交易哈希");
     }
@@ -194,9 +204,36 @@ async function createToken(event) {
     result.hidden = false;
     status("创建成功！固定供应量已全部铸造至你的钱包。", "success");
   } catch (error) {
-    status(error?.shortMessage || error?.reason || error?.message || "创建失败", "error");
+    if (deploymentCompleted) {
+      const result = $("result");
+      result.replaceChildren();
+      const heading = document.createElement("strong");
+      heading.textContent = "部署交易已确认，但后续链上核验未完成";
+      const addressLine = document.createElement("p");
+      addressLine.textContent = deployedTokenAddress
+        ? "代币合约：" + deployedTokenAddress
+        : "部署交易已确认，请通过交易哈希查看合约地址。";
+      const txLine = document.createElement("p");
+      txLine.textContent = "交易哈希：" + submittedTxHash;
+      const warning = document.createElement("p");
+      warning.textContent = "请勿重复点击发币。错误：" + (error?.shortMessage || error?.reason || error?.message || "链上读取失败");
+      result.append(heading, addressLine, txLine, warning);
+      if (deployedTokenAddress) {
+        const link = document.createElement("a");
+        link.href = cfg.explorerUrl + "/address/" + deployedTokenAddress;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "查看代币合约 ↗";
+        result.append(link);
+      }
+      result.hidden = false;
+      $("create-button").textContent = "部署已完成，请勿重复创建";
+      status("部署交易已经成功上链，但后续核验失败。请保留交易哈希并检查链上结果，不要重新发币。", "error");
+    } else {
+      status(error?.shortMessage || error?.reason || error?.message || "创建失败", "error");
+    }
   } finally {
-    $("create-button").disabled = !signer || !artifactReady;
+    $("create-button").disabled = deploymentCompleted || !signer || !artifactReady;
   }
 }
 $("connect-button").addEventListener("click", async () => {
