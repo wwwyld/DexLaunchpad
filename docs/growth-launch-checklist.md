@@ -9,7 +9,7 @@
 ## Important data semantics
 - The Discover page reads GeckoTerminal's public `GET /networks/bsc/new_pools` endpoint, including base/quote token metadata and public pool metrics.
 - These are third-party new liquidity pools, not a complete list of token deployments and not necessarily DexLaunchpad launches.
-- Pool metrics are public third-party API data and may be missing or delayed. The public API is beta and rate-limited; the page fetches only on load or manual refresh.
+- Pool metrics are public third-party API data and may be missing or delayed. The public API is beta, cached for one minute, and limited to approximately 10 calls/minute; the page enforces a one-minute client-side refresh interval and fetches only on load or manual refresh.
 - No project is labeled audited, safe, verified, or trending by DexLaunchpad based only on this feed.
 - No fake volume, wallets, likes, rankings, or trading activity are generated.
 
