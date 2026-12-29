@@ -30,13 +30,25 @@ if (reportedVersion !== "0.8.26" && reportedVersion !== "0.8.26+commit.8a97fa7a"
 }
 // Foundry build-info may expose only the short version; foundry.toml pins 0.8.26.
 const longVersion = "0.8.26+commit.8a97fa7a";
-const settings = selected.input.settings || {};
+const verificationInput = structuredClone(selected.input);
+const settings = verificationInput.settings || {};
 if (settings.optimizer?.enabled !== true || settings.optimizer?.runs !== 200 || settings.evmVersion !== "cancun") {
   throw new Error("LaunchToken compiler settings differ from the pinned production settings.");
 }
 
+// Foundry adds filesystem-only helper keys to build-info. They are not part of
+// Solidity's Standard JSON compiler schema and remote explorer compilers reject them.
+for (const key of ["allowPaths", "basePath", "includePaths"]) {
+  delete settings[key];
+}
+for (const key of ["allowPaths", "basePath", "includePaths"]) {
+  if (Object.hasOwn(settings, key)) {
+    throw new Error(`Unsupported Foundry-only compiler input key remains: ${key}`);
+  }
+}
+
 await mkdir(outputDir, { recursive: true });
-await writeFile(path.join(outputDir, "LaunchToken.standard-input.json"), JSON.stringify(selected.input));
+await writeFile(path.join(outputDir, "LaunchToken.standard-input.json"), JSON.stringify(verificationInput));
 await writeFile(path.join(outputDir, "manifest.json"), JSON.stringify({
   schemaVersion: 1,
   chainId: 56,
