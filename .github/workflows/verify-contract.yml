@@ -108,7 +108,7 @@ jobs:
           if (suppliedArgs && suppliedArgs.toLowerCase() !== derivedArgs.toLowerCase()) {
             throw new Error('Manually supplied constructor arguments do not match the on-chain deployment transaction');
           }
-          appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\\ntx_hash=${txHash}\\nconstructor_arguments=${derivedArgs}\\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\ntx_hash=${txHash}\nconstructor_arguments=${derivedArgs}\n`);
           console.log('Deployment receipt verified; constructor arguments were derived directly from BNB Chain transaction input.');
           NODE
       - name: Submit exact Standard JSON source to BscScan
