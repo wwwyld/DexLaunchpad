@@ -28,7 +28,6 @@ const reportedVersion = selected.solcLongVersion || selected.solcVersion;
 if (reportedVersion !== "0.8.26" && reportedVersion !== "0.8.26+commit.8a97fa7a") {
   throw new Error(`Unexpected solc version: ${reportedVersion}`);
 }
-// Foundry build-info may expose only the short version; foundry.toml pins 0.8.26.
 const longVersion = "0.8.26+commit.8a97fa7a";
 const verificationInput = structuredClone(selected.input);
 const settings = verificationInput.settings || {};
@@ -36,16 +35,39 @@ if (settings.optimizer?.enabled !== true || settings.optimizer?.runs !== 200 || 
   throw new Error("LaunchToken compiler settings differ from the pinned production settings.");
 }
 
-// Foundry adds filesystem-only helper keys to build-info. They are not part of
-// Solidity's Standard JSON compiler schema and remote explorer compilers reject them.
-for (const key of ["allowPaths", "basePath", "includePaths"]) {
-  delete settings[key];
-}
-for (const key of ["allowPaths", "basePath", "includePaths"]) {
-  if (Object.hasOwn(settings, key)) {
-    throw new Error(`Unsupported Foundry-only compiler input key remains: ${key}`);
+// Foundry build-info may place filesystem-only options at the input root or
+// under settings. They are CLI options, not valid Solidity Standard JSON keys.
+const unsupportedKeys = new Set(["allowPaths", "basePath", "includePaths"]);
+function stripFoundryOnlyKeys(value) {
+  if (Array.isArray(value)) {
+    for (const item of value) stripFoundryOnlyKeys(item);
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const key of Object.keys(value)) {
+    if (unsupportedKeys.has(key)) {
+      delete value[key];
+    } else {
+      stripFoundryOnlyKeys(value[key]);
+    }
   }
 }
+stripFoundryOnlyKeys(verificationInput);
+
+function assertNoUnsupportedKeys(value, location = "input") {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => assertNoUnsupportedKeys(item, `${location}[${index}]`));
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (unsupportedKeys.has(key)) {
+      throw new Error(`Unsupported Foundry-only compiler input key remains at ${location}.${key}`);
+    }
+    assertNoUnsupportedKeys(child, `${location}.${key}`);
+  }
+}
+assertNoUnsupportedKeys(verificationInput);
 
 await mkdir(outputDir, { recursive: true });
 await writeFile(path.join(outputDir, "LaunchToken.standard-input.json"), JSON.stringify(verificationInput));
@@ -62,4 +84,4 @@ await writeFile(path.join(outputDir, "manifest.json"), JSON.stringify({
   evmVersion: "cancun",
   sourceFile: "contracts/LaunchToken.sol"
 }, null, 2) + "\n");
-console.log("Exported exact LaunchToken Standard JSON compiler input and verification manifest.");
+console.log("Exported exact LaunchToken Standard JSON compiler input; recursively removed Foundry-only path keys.");
