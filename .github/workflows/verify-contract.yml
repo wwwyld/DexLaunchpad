@@ -12,8 +12,8 @@ on:
         required: true
         type: string
       constructor_arguments:
-        description: "ABI-encoded constructor arguments without 0x"
-        required: true
+        description: "Optional: ABI-encoded constructor arguments without 0x; normally auto-derived from the deployment transaction"
+        required: false
         type: string
   repository_dispatch:
     types: [launch-token-deployed]
@@ -39,7 +39,7 @@ jobs:
           forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
           forge build --build-info contracts/LaunchToken.sol
           node scripts/export-verification-input.mjs
-      - name: Validate deployment data
+      - name: Validate deployment and derive constructor arguments from chain data
         id: data
         env:
           INPUT_ADDRESS: ${{ github.event.inputs.contract_address || github.event.client_payload.contract_address }}
@@ -47,14 +47,69 @@ jobs:
           INPUT_ARGS: ${{ github.event.inputs.constructor_arguments || github.event.client_payload.constructor_arguments }}
         run: |
           node --input-type=module <<'NODE'
-          import { appendFileSync } from 'node:fs';
+          import { appendFileSync, readFileSync } from 'node:fs';
           const address = process.env.INPUT_ADDRESS || '';
           if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new Error('Invalid contract address');
-          const tx = process.env.INPUT_TX || '';
-          const args = process.env.INPUT_ARGS || '';
-          if (!/^0x[0-9a-fA-F]{64}$/.test(tx)) throw new Error('Invalid deployment transaction hash');
-          if (!/^(?:[0-9a-fA-F]{2})+$/.test(args)) throw new Error('Constructor arguments are required and must be hex without 0x');
-          appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\ntx_hash=${tx}\nconstructor_arguments=${args}\n`);
+          const txHash = process.env.INPUT_TX || '';
+          if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) throw new Error('Invalid deployment transaction hash');
+
+          const artifact = JSON.parse(readFileSync('out/LaunchToken.sol/LaunchToken.json', 'utf8'));
+          const bytecode = artifact?.bytecode?.object?.replace(/^0x/, '');
+          if (!bytecode || !/^[0-9a-fA-F]+$/.test(bytecode)) {
+            throw new Error('Compiled LaunchToken creation bytecode is missing or invalid');
+          }
+
+          const endpoints = [
+            'https://bsc-dataseed.binance.org',
+            'https://bsc-dataseed1.binance.org'
+          ];
+          async function rpc(method, params) {
+            let lastError;
+            for (const url of endpoints) {
+              try {
+                const response = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+                  signal: AbortSignal.timeout(15000)
+                });
+                if (!response.ok) throw new Error(`RPC HTTP ${response.status}`);
+                const payload = await response.json();
+                if (payload.error) throw new Error(payload.error.message || JSON.stringify(payload.error));
+                if (payload.result == null) throw new Error(`${method} returned no result`);
+                return payload.result;
+              } catch (error) {
+                lastError = error;
+              }
+            }
+            throw new Error(`Unable to query BNB Chain RPC: ${lastError?.message || 'unknown error'}`);
+          }
+
+          const [tx, receipt] = await Promise.all([
+            rpc('eth_getTransactionByHash', [txHash]),
+            rpc('eth_getTransactionReceipt', [txHash])
+          ]);
+          if (tx.to !== null) throw new Error('Provided transaction is not a contract-creation transaction');
+          if (receipt.status !== '0x1') throw new Error('Deployment transaction did not succeed');
+          if ((receipt.contractAddress || '').toLowerCase() !== address.toLowerCase()) {
+            throw new Error('Transaction receipt contract address does not match the supplied contract address');
+          }
+
+          const input = (tx.input || tx.data || '').replace(/^0x/, '');
+          if (!input.toLowerCase().startsWith(bytecode.toLowerCase())) {
+            throw new Error('On-chain deployment bytecode does not match the repository LaunchToken build; refusing to guess constructor arguments');
+          }
+          const derivedArgs = input.slice(bytecode.length);
+          if (!derivedArgs || !/^(?:[0-9a-fA-F]{2})+$/.test(derivedArgs)) {
+            throw new Error('Could not derive valid ABI-encoded constructor arguments from deployment transaction');
+          }
+
+          const suppliedArgs = (process.env.INPUT_ARGS || '').replace(/^0x/, '');
+          if (suppliedArgs && suppliedArgs.toLowerCase() !== derivedArgs.toLowerCase()) {
+            throw new Error('Manually supplied constructor arguments do not match the on-chain deployment transaction');
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\\ntx_hash=${txHash}\\nconstructor_arguments=${derivedArgs}\\n`);
+          console.log('Deployment receipt verified; constructor arguments were derived directly from BNB Chain transaction input.');
           NODE
       - name: Submit exact Standard JSON source to BscScan
         id: submit
@@ -100,8 +155,8 @@ jobs:
             echo "$response"
             result="$(echo "$response" | jq -r '.result // empty')"
             case "$result" in
-              "Pass - Verified") exit 0 ;;
-              "Pending in queue"|"Similar Match Found"|"") sleep 5 ;;
+              "Pass - Verified"|"Already Verified") exit 0 ;;\n              "Similar Match Found") echo "BscScan reports a similar match, not an exact verification; refusing to archive it as verified."; exit 1 ;;
+              "Pending in queue"|"") sleep 5 ;;
               *) echo "BscScan verification failed: $result"; exit 1 ;;
             esac
           done
