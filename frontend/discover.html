@@ -18,6 +18,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./discover.css">
+  <script src="./config.js"></script>
+  <script src="./analytics.js" defer></script>
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"WebPage","name":"DexLaunchpad BNB Chain Token Discover","url":"https://wwwyld.github.io/DexLaunchpad/discover.html","description":"Explore publicly available BNB Chain token profiles and market data."}
   </script>
@@ -25,7 +27,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="./index.html"><span class="mark">D</span> DEX<span>LAUNCHPAD</span></a>
-    <nav><a href="./index.html" data-zh="首页" data-en="Home">首页</a><a class="active" href="./discover.html" data-zh="发现项目" data-en="Discover">发现项目</a><a href="./create-token.html" data-zh="创建代币" data-en="Create token">创建代币</a><a href="./create-liquidity.html" data-zh="添加流动性" data-en="Add liquidity">添加流动性</a></nav>
+    <nav><a href="./index.html" data-track="nav-home" data-zh="首页" data-en="Home">首页</a><a class="active" href="./discover.html" data-zh="发现项目" data-en="Discover">发现项目</a><a href="./create-token.html" data-track="cta-create-token" data-zh="创建代币" data-en="Create token">创建代币</a><a href="./create-liquidity.html" data-track="cta-add-liquidity" data-zh="添加流动性" data-en="Add liquidity">添加流动性</a></nav>
     <button id="language-toggle" type="button">EN</button>
   </header>
   <main class="wrap">
