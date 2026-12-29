@@ -85,6 +85,12 @@ function validateForm() {
   return { name, symbol, supply: BigInt(rawSupply), decimals };
 }
 async function connectWallet() {
+  if (deploymentCompleted) {
+    $("create-button").disabled = true;
+    $("create-button").textContent = "部署已完成，请勿重复创建";
+    status("本次部署已经完成。如需创建另一个代币，请重新打开创建页面并核对信息。", "error");
+    return;
+  }
   wallet = getWallet();
   await wallet.request({ method: "eth_requestAccounts" });
   await ensureBsc();
@@ -103,6 +109,11 @@ async function connectWallet() {
 }
 async function createToken(event) {
   event.preventDefault();
+  if (deploymentCompleted) {
+    $("create-button").disabled = true;
+    status("本次部署已经完成，已阻止重复部署。", "error");
+    return;
+  }
   $("create-button").disabled = true;
   $("result").hidden = true;
   let submittedTxHash = "";
