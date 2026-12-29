@@ -33,7 +33,7 @@ export const ethers = {
   ContractFactory: class {
     constructor(abi, bytecode, signer) {
       if (!Array.isArray(abi) || !bytecode.startsWith("0x") || !signer) throw new Error("bad artifact");
-      this.interface = { encodeDeploy: args => "0x" + Buffer.from(JSON.stringify(args.map(String))).toString("hex") };
+      this.interface = { encodeDeploy: () => "0x" + "00".repeat(160) };
     }
     async deploy(name, symbol, supply, decimals, holder) {
       window.__deployArgs = { name, symbol, supply: String(supply), decimals, holder };
