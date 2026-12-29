@@ -41,7 +41,7 @@ jobs:
           const args = process.env.INPUT_ARGS || '';
           if (!/^0x[0-9a-fA-F]{64}$/.test(tx)) throw new Error('Invalid deployment transaction hash');
           if (args && !/^(?:[0-9a-fA-F]{2})+$/.test(args)) throw new Error('Constructor arguments must be hex without 0x');
-          appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\n tx_hash=${tx}\n constructor_arguments=${args}\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\ntx_hash=${tx}\nconstructor_arguments=${args}\n`);
           NODE
       - name: Submit exact Standard JSON source to BscScan
         id: submit
