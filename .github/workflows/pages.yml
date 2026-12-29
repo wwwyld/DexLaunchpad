@@ -44,7 +44,8 @@ jobs:
       - name: Compile direct-deployment token artifact
         run: |
           forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
-          forge build contracts/LaunchToken.sol
+          forge build --build-info contracts/LaunchToken.sol
+          node scripts/export-verification-input.mjs
           artifact="$(find out -type f -name 'LaunchToken.json' -print -quit)"
           test -n "$artifact"
           cp "$artifact" frontend/LaunchToken.json
