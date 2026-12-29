@@ -129,6 +129,13 @@ async function createToken(event) {
     if (account !== expectedCreator) throw new Error("钱包账户已变化，请重新连接后创建");
     status("正在准备代币合约部署交易…", "pending");
     const contractFactory = new ethers.ContractFactory(artifact.abi, artifact.bytecode.object, signer);
+    const constructorArgs = contractFactory.interface.encodeDeploy([
+      values.name,
+      values.symbol,
+      values.supply,
+      values.decimals,
+      account
+    ]).slice(2);
     const token = await contractFactory.deploy(
       values.name,
       values.symbol,
@@ -170,12 +177,20 @@ async function createToken(event) {
     txLine.textContent = "交易哈希：" + tx.hash;
     const feeLine = document.createElement("p");
     feeLine.textContent = "平台服务费：0（仅支付网络 Gas）";
+    const argsLine = document.createElement("p");
+    argsLine.textContent = "构造参数（无 0x）： " + constructorArgs;
+    argsLine.style.overflowWrap = "anywhere";
+    const verifyLink = document.createElement("a");
+    verifyLink.href = "https://github.com/wwwyld/DexLaunchpad/actions/workflows/verify-contract.yml";
+    verifyLink.target = "_blank";
+    verifyLink.rel = "noopener noreferrer";
+    verifyLink.textContent = "前往 GitHub Actions 提交源码验证 ↗";
     const link = document.createElement("a");
     link.href = cfg.explorerUrl + "/address/" + tokenAddress;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = "查看代币合约 ↗";
-    result.append(heading, addressLine, txLine, feeLine, link);
+    result.append(heading, addressLine, txLine, feeLine, argsLine, link, verifyLink);
     result.hidden = false;
     status("创建成功！固定供应量已全部铸造至你的钱包。", "success");
   } catch (error) {
