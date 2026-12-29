@@ -23,10 +23,52 @@ function status(message, kind = "") {
 function shortAddress(address) {
   return address ? address.slice(0, 6) + "..." + address.slice(-4) : "";
 }
+let walletOptions = [];
+function discoverWallets() {
+  const candidates = [];
+  const add = (provider) => {
+    if (provider?.request && !candidates.some((item) => item.provider === provider)) {
+      candidates.push({ provider, name:
+        provider.isOkxWallet ? "OKX Wallet" :
+        provider.isMetaMask ? "MetaMask" :
+        provider.isBitKeep ? "Bitget Wallet" :
+        provider.isTrust ? "Trust Wallet" : "EVM 钱包"
+      });
+    }
+  };
+  add(window.okxwallet);
+  if (Array.isArray(window.ethereum?.providers)) {
+    window.ethereum.providers.forEach(add);
+  } else {
+    add(window.ethereum);
+  }
+  walletOptions = candidates;
+  const select = $("wallet-provider");
+  if (select) {
+    select.replaceChildren();
+    walletOptions.forEach((item, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = item.name;
+      select.append(option);
+    });
+    if (walletOptions.length > 1) {
+      const preferred = walletOptions.findIndex((item) => item.provider.isOkxWallet);
+      select.value = String(preferred >= 0 ? preferred : 0);
+      select.hidden = false;
+    } else {
+      select.hidden = true;
+    }
+  }
+  return walletOptions;
+}
 function getWallet() {
-  const selected = window.okxwallet || window.ethereum;
+  if (!walletOptions.length) discoverWallets();
+  const select = $("wallet-provider");
+  const index = select && !select.hidden ? Number(select.value) : 0;
+  const selected = walletOptions[index]?.provider;
   if (!selected?.request) {
-    throw new Error("未检测到 OKX 或兼容 EVM 钱包，请从钱包 DApp 浏览器打开");
+    throw new Error("未检测到可用 EVM 钱包，请从 OKX 或兼容钱包 DApp 浏览器打开");
   }
   return selected;
 }
@@ -257,8 +299,19 @@ $("connect-button").addEventListener("click", async () => {
 $("create-form").addEventListener("submit", createToken);
 $("create-button").disabled = true;
 $("create-button").textContent = "连接钱包后创建";
-try {
-  wallet = getWallet();
-  wallet.on?.("accountsChanged", () => location.reload());
-  wallet.on?.("chainChanged", () => location.reload());
-} catch {}
+discoverWallets();
+$("wallet-provider").addEventListener("change", () => {
+  wallet = undefined;
+  provider = undefined;
+  signer = undefined;
+  account = undefined;
+  $("create-button").disabled = true;
+  $("create-button").textContent = "连接钱包后创建";
+  $("wallet-status").textContent = "已更换钱包，请重新连接";
+  status("钱包选择已更改，请重新连接并确认当前账户。", "pending");
+});
+$("wallet-provider").addEventListener("click", (event) => event.stopPropagation());
+for (const item of walletOptions) {
+  item.provider.on?.("accountsChanged", () => location.reload());
+  item.provider.on?.("chainChanged", () => location.reload());
+}
