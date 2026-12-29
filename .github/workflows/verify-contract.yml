@@ -12,8 +12,8 @@ on:
         required: true
         type: string
       constructor_arguments:
-        description: "ABI-encoded constructor arguments without 0x (optional)"
-        required: false
+        description: "ABI-encoded constructor arguments without 0x"
+        required: true
         type: string
   repository_dispatch:
     types: [launch-token-deployed]
@@ -26,6 +26,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: Compile and export exact verification input
+        run: |
+          forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
+          forge build --build-info contracts/LaunchToken.sol
+          node scripts/export-verification-input.mjs
       - name: Validate deployment data
         id: data
         env:
