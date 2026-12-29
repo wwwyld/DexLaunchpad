@@ -1,5 +1,6 @@
 (() => {
   const API = "https://api.geckoterminal.com/api/v2";
+  const WBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
   const $ = (id) => document.getElementById(id);
   const state = { pools: [], tokens: new Map(), lang: "zh", lastFetch: 0 };
   const text = (zh,en) => state.lang === "zh" ? zh : en;
@@ -66,6 +67,15 @@
       const poolAddress=row.a.address||"";
       if(isAddress(baseAddress)){const scan=make("a","","BscScan ↗");scan.href="https://bscscan.com/token/"+baseAddress;scan.target="_blank";scan.rel="noopener noreferrer";actions.append(scan);}
       if(isAddress(poolAddress)){const gecko=make("a","","GeckoTerminal ↗");gecko.href="https://www.geckoterminal.com/bsc/pools/"+poolAddress;gecko.target="_blank";gecko.rel="noopener noreferrer";actions.append(gecko);}
+      const tradeToken=isAddress(baseAddress)&&baseAddress.toLowerCase()!==WBNB?baseAddress:isAddress(quoteAddress)&&quoteAddress.toLowerCase()!==WBNB?quoteAddress:"";
+      if(isAddress(tradeToken)){
+        const params=new URLSearchParams({chain:"bsc",inputCurrency:"BNB",outputCurrency:tradeToken});
+        const trade=make("a","trade-link",text("在 PancakeSwap 交易 ↗","Trade on PancakeSwap ↗"));
+        trade.href="https://pancakeswap.finance/swap?"+params.toString();
+        trade.target="_blank";trade.rel="noopener noreferrer";trade.dataset.track="discover-pancakeswap-trade";
+        trade.setAttribute("aria-label",text("在 PancakeSwap 打开代币交易页面，签名前请核对代币地址","Open token on PancakeSwap; verify the token address before signing"));
+        actions.append(trade);
+      }
       if(isAddress(baseAddress)){const copy=make("button","",text("复制代币地址","Copy token address"));copy.type="button";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(baseAddress);copy.textContent=text("已复制","Copied");}catch{copy.textContent=short(baseAddress);}});actions.append(copy);}
       card.append(actions);root.append(card);
     });
