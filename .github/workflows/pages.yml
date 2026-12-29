@@ -57,6 +57,8 @@ jobs:
           test -f frontend/create-liquidity.html
           test -f frontend/manage-v2-liquidity.html
           test -s frontend/LaunchToken.json
+          test -s frontend/verification/LaunchToken.standard-input.json
+          test -s frontend/verification/manifest.json
           node --check frontend/config.js
           node --check frontend/theme.js
           node --check frontend/home.js
