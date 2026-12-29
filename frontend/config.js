@@ -15,5 +15,7 @@ window.DEX_LAUNCHPAD_CONFIG = Object.freeze({
   feeTokenAddress: "0x55d398326f99059ff775485246999027b3197955",
   factoryVersion: 2,
   factoryAddress: FACTORY_V2_ADDRESS,
-  platformCreationFee: "0"
+  platformCreationFee: "0",
+  // Add your GoatCounter count endpoint after creating a free site. Leave blank to disable analytics.
+  goatCounterUrl: ""
 });

@@ -1,0 +1,42 @@
+name: Discover Growth Checks
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "docs/growth-launch-checklist.md"
+      - ".github/workflows/discover-growth-ci.yml"
+  push:
+    branches: [main, "feat/growth-discover-seo-analytics"]
+    paths:
+      - "frontend/**"
+      - "docs/growth-launch-checklist.md"
+      - ".github/workflows/discover-growth-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Discover JavaScript syntax
+        run: |
+          node --check frontend/discover.js
+          node --check frontend/analytics.js
+          node --check frontend/config.js
+      - name: Run Discover regression tests
+        run: node --test frontend/discover.test.mjs
+      - name: Validate published SEO assets
+        run: |
+          test -s frontend/robots.txt
+          test -s frontend/sitemap.xml
+          test -s frontend/discover.html
+          test -s frontend/discover.css
+          grep -q 'rel="canonical"' frontend/discover.html
+          grep -q 'application/ld+json' frontend/discover.html

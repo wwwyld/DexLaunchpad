@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <meta name="description" content="发现 BNB Chain 新建交易池，查看流动性、24 小时成交量和买卖笔数。链上数据透明展示，不构成投资建议。">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="https://wwwyld.github.io/DexLaunchpad/discover.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DexLaunchpad">
+  <meta property="og:title" content="发现 BNB Chain 项目 | DexLaunchpad">
+  <meta property="og:description" content="浏览 BNB Chain 新建交易池与公开市场数据。">
+  <meta property="og:url" content="https://wwwyld.github.io/DexLaunchpad/discover.html">
+  <meta name="twitter:card" content="summary">
+  <title>发现 BNB Chain 项目 | DexLaunchpad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./discover.css">
+  <script src="./config.js"></script>
+  <script src="./analytics.js" defer></script>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebPage","name":"DexLaunchpad BNB Chain New Pools","url":"https://wwwyld.github.io/DexLaunchpad/discover.html","description":"Explore publicly available BNB Chain new liquidity pools and market data."}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="mark">D</span> DEX<span>LAUNCHPAD</span></a>
+    <nav><a href="./index.html" data-track="nav-home" data-zh="首页" data-en="Home">首页</a><a class="active" href="./discover.html" data-zh="发现项目" data-en="Discover">发现项目</a><a href="./create-token.html" data-track="cta-create-token" data-zh="创建代币" data-en="Create token">创建代币</a><a href="./create-liquidity.html" data-track="cta-add-liquidity" data-zh="添加流动性" data-en="Add liquidity">添加流动性</a></nav>
+    <button id="language-toggle" type="button">EN</button>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">BNB SMART CHAIN · OPEN DATA</p>
+      <h1 data-zh="发现 BNB Chain 新交易池" data-en="Explore new BNB Chain pools">发现 BNB Chain 新交易池</h1>
+      <p data-zh="浏览新建交易池与公开市场数据。先研究合约、持币分布与流动性，再自行决定是否参与。" data-en="Explore new liquidity pools and public market data. Research contracts, holder distribution and liquidity before making your own decision.">浏览新建交易池与公开市场数据。先研究合约、持币分布与流动性，再自行决定是否参与。</p>
+      <div class="hero-actions"><a class="primary" href="./create-token.html" data-zh="免费创建代币" data-en="Create a token for free">免费创建代币</a><a class="secondary" href="./index.html" data-zh="了解平台" data-en="About the platform">了解平台</a></div>
+    </section>
+    <section class="panel">
+      <div class="toolbar">
+        <div><h2 data-zh="BNB Chain 新交易池" data-en="BNB Chain new liquidity pools">BNB Chain 项目资料</h2><p id="updated" data-zh="正在读取公开数据…" data-en="Loading public data…">正在读取公开数据…</p></div>
+        <button id="refresh" type="button" class="refresh" data-zh="刷新数据" data-en="Refresh">刷新数据</button>
+      </div>
+      <div class="filters">
+        <input id="search" type="search" placeholder="搜索名称、符号或合约地址" aria-label="Search tokens">
+        <select id="sort" aria-label="Sort"><option value="recent">最近更新</option><option value="liquidity">流动性最高</option><option value="volume">24h 成交量最高</option></select>
+      </div>
+      <div class="notice" data-zh="数据来源：GeckoTerminal 公开 API。此列表是 BNB Chain 第三方新池子发现入口，不代表 DexLaunchpad 已发行或审核这些项目。数据可能延迟或缺失。" data-en="Source: GeckoTerminal public API. This is a third-party BNB Chain new-pool feed; listed projects are not necessarily launched or audited by DexLaunchpad. Data may be delayed or incomplete.">数据来源：GeckoTerminal 公开 API。此列表是 BNB Chain 第三方新池子发现入口，不代表 DexLaunchpad 已发行或审核这些项目。数据可能延迟或缺失。</div>
+      <div id="status" class="status" role="status" aria-live="polite">正在加载…</div>
+      <div id="tokens" class="token-list"></div>
+    </section>
+    <section class="safety">
+      <h2 data-zh="交易前请独立核查" data-en="Verify before trading">交易前请独立核查</h2>
+      <div class="safety-grid">
+        <article><b data-zh="合约权限" data-en="Contract permissions">合约权限</b><p data-zh="检查源码验证、所有者权限、增发、黑名单和交易限制。" data-en="Check verified source, owner privileges, minting, blacklist and transfer restrictions.">检查源码验证、所有者权限、增发、黑名单和交易限制。</p></article>
+        <article><b data-zh="持币分布" data-en="Holder distribution">持币分布</b><p data-zh="确认前排地址、团队钱包和疑似关联地址的集中程度。" data-en="Review top holders, team wallets and potentially related addresses.">确认前排地址、团队钱包和疑似关联地址的集中程度。</p></article>
+        <article><b data-zh="流动性与卖出" data-en="Liquidity and selling">流动性与卖出</b><p data-zh="查看池子深度、LP 控制权，并确认卖出交易是否可执行。" data-en="Review pool depth and LP control, and verify that sells can execute.">查看池子深度、LP 控制权，并确认卖出交易是否可执行。</p></article>
+      </div>
+    </section>
+    <p class="disclaimer" data-zh="风险提示：代币可能出现极端波动、流动性枯竭或全部损失。页面展示的信息不构成投资建议、审计结论或安全保证。" data-en="Risk notice: tokens may be extremely volatile, lose liquidity or become worthless. This page is not investment advice, an audit, or a safety guarantee.">风险提示：代币可能出现极端波动、流动性枯竭或全部损失。页面展示的信息不构成投资建议、审计结论或安全保证。</p>
+  </main>
+  <footer><span>© 2026 DexLaunchpad</span><a href="https://github.com/wwwyld/DexLaunchpad" target="_blank" rel="noopener noreferrer">GitHub ↗</a></footer>
+  <script src="./discover.js"></script>
+</body>
+</html>
