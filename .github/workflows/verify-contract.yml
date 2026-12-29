@@ -143,7 +143,7 @@ jobs:
             workflowRun: process.env.SERVER_URL + '/' + process.env.REPOSITORY + '/actions/runs/' + process.env.RUN_ID,
             archivedAt: new Date().toISOString()
           };
-          writeFileSync(process.env.RECORD_PATH, JSON.stringify(record, null, 2) + '\\n');
+          writeFileSync(process.env.RECORD_PATH, JSON.stringify(record, null, 2) + '\n');
           NODE
           git add "$record"
           if git diff --cached --quiet; then
