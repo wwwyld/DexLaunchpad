@@ -155,7 +155,8 @@ jobs:
             echo "$response"
             result="$(echo "$response" | jq -r '.result // empty')"
             case "$result" in
-              "Pass - Verified"|"Already Verified") exit 0 ;;\n              "Similar Match Found") echo "BscScan reports a similar match, not an exact verification; refusing to archive it as verified."; exit 1 ;;
+              "Pass - Verified"|"Already Verified") exit 0 ;;
+              "Similar Match Found") echo "BscScan reports a similar match, not an exact verification; refusing to archive it as verified."; exit 1 ;;
               "Pending in queue"|"") sleep 5 ;;
               *) echo "BscScan verification failed: $result"; exit 1 ;;
             esac
