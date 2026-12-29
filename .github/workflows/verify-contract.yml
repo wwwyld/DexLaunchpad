@@ -115,7 +115,6 @@ jobs:
           TX_HASH: ${{ steps.data.outputs.tx_hash }}
           CONSTRUCTOR_ARGUMENTS: ${{ steps.data.outputs.constructor_arguments }}
           RUN_ID: ${{ github.run_id }}
-          RECORD_PATH: verification/deployments/56/placeholder.json
           SERVER_URL: ${{ github.server_url }}
           REPOSITORY: ${{ github.repository }}
         run: |
@@ -131,7 +130,7 @@ jobs:
           mkdir -p "verification/deployments/56"
           address_lc="$(printf '%s' "$CONTRACT_ADDRESS" | tr '[:upper:]' '[:lower:]')"
           record="verification/deployments/56/$address_lc.json"
-          node --input-type=module <<'NODE'
+          RECORD_PATH="$record" node --input-type=module <<'NODE'
           import { writeFileSync } from 'node:fs';
           const record = {
             schemaVersion: 1,
