@@ -19,7 +19,11 @@ on:
     types: [launch-token-deployed]
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: launch-token-verification-records
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -103,3 +107,49 @@ jobs:
           done
           echo "Verification is still pending; check the GUID in BscScan later."
           exit 1
+
+      - name: Archive verified deployment record to GitHub branch
+        if: success()
+        env:
+          CONTRACT_ADDRESS: ${{ steps.data.outputs.address }}
+          TX_HASH: ${{ steps.data.outputs.tx_hash }}
+          CONSTRUCTOR_ARGUMENTS: ${{ steps.data.outputs.constructor_arguments }}
+          RUN_ID: ${{ github.run_id }}
+          RECORD_PATH: verification/deployments/56/placeholder.json
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin deployment-records >/dev/null 2>&1; then
+            git fetch origin deployment-records
+            git checkout -B deployment-records origin/deployment-records
+          else
+            git checkout --orphan deployment-records
+            git rm -rf .
+          fi
+          mkdir -p "verification/deployments/56"
+          address_lc="$(printf '%s' "$CONTRACT_ADDRESS" | tr '[:upper:]' '[:lower:]')"
+          record="verification/deployments/56/$address_lc.json"
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          const record = {
+            schemaVersion: 1,
+            chainId: 56,
+            contractName: 'contracts/LaunchToken.sol:LaunchToken',
+            contractAddress: process.env.CONTRACT_ADDRESS,
+            deploymentTransaction: process.env.TX_HASH,
+            constructorArguments: process.env.CONSTRUCTOR_ARGUMENTS,
+            verificationStatus: 'verified',
+            workflowRun: process.env.SERVER_URL + '/' + process.env.REPOSITORY + '/actions/runs/' + process.env.RUN_ID,
+            archivedAt: new Date().toISOString()
+          };
+          writeFileSync(process.env.RECORD_PATH, JSON.stringify(record, null, 2) + '\\n');
+          NODE
+          git add "$record"
+          if git diff --cached --quiet; then
+            echo "Deployment record already archived with identical content."
+            exit 0
+          fi
+          git commit -m "Archive verified LaunchToken deployment $address_lc"
+          git push origin deployment-records
