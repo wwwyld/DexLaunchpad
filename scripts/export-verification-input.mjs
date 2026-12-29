@@ -24,10 +24,12 @@ if (candidates.length === 0) {
 }
 
 const selected = candidates.find(item => item.solcLongVersion === "0.8.26+commit.8a97fa7a") ?? candidates[0];
-const longVersion = selected.solcLongVersion || selected.solcVersion;
-if (longVersion !== "0.8.26+commit.8a97fa7a") {
-  throw new Error(`Unexpected solc version: ${longVersion}`);
+const reportedVersion = selected.solcLongVersion || selected.solcVersion;
+if (reportedVersion !== "0.8.26" && reportedVersion !== "0.8.26+commit.8a97fa7a") {
+  throw new Error(`Unexpected solc version: ${reportedVersion}`);
 }
+// Foundry build-info may expose only the short version; foundry.toml pins 0.8.26.
+const longVersion = "0.8.26+commit.8a97fa7a";
 const settings = selected.input.settings || {};
 if (settings.optimizer?.enabled !== true || settings.optimizer?.runs !== 200 || settings.evmVersion !== "cancun") {
   throw new Error("LaunchToken compiler settings differ from the pinned production settings.");
