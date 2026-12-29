@@ -4,11 +4,13 @@
   const state = { pools: [], tokens: new Map(), lang: "zh", lastFetch: 0 };
   const text = (zh,en) => state.lang === "zh" ? zh : en;
   const fmt = (value) => {
-    if(value===null||value===undefined||value==="") return "—";\n    const n=Number(value);
+    if(value===null||value===undefined||value==="") return "—";
+    const n=Number(value);
     if(!Number.isFinite(n)) return "—";
     return n>=1e6 ? "$"+(n/1e6).toFixed(2)+"M" : n>=1e3 ? "$"+(n/1e3).toFixed(2)+"K" : "$"+n.toFixed(n<1?4:2);
   };
-  const short = (s) => s ? s.slice(0,6)+"…"+s.slice(-4) : "—";\n  const isAddress = (value) => /^0x[a-fA-F0-9]{40}$/.test(String(value||""));
+  const short = (s) => s ? s.slice(0,6)+"…"+s.slice(-4) : "—";
+  const isAddress = (value) => /^0x[a-fA-F0-9]{40}$/.test(String(value||""));
   const make = (tag,cls,value) => { const el=document.createElement(tag); if(cls) el.className=cls; if(value!==undefined) el.textContent=value; return el; };
   const status = (message) => { $("status").textContent=message; };
   function setLanguage(lang){
@@ -58,7 +60,8 @@
       const liq=make("div","metric");liq.append(make("b","",fmt(row.a.reserve_in_usd)),make("small","",text("池子储备","Pool reserve")));card.append(liq);
       const vol=make("div","metric");vol.append(make("b","",fmt(row.a.volume_usd?.h24)),make("small","",text("24h 成交量","24h volume")));card.append(vol);
       const tx=row.a.transactions?.h24||{};
-      const buys=Number(tx.buys||0),sells=Number(tx.sells||0);\n      const trades=make("div","metric");trades.append(make("b","",buys+" / "+sells),make("small","",text("24h 买入 / 卖出","24h buys / sells")));card.append(trades);
+      const buys=Number(tx.buys||0),sells=Number(tx.sells||0);
+      const trades=make("div","metric");trades.append(make("b","",buys+" / "+sells),make("small","",text("24h 买入 / 卖出","24h buys / sells")));card.append(trades);
       const actions=make("div","token-actions");
       const poolAddress=row.a.address||"";
       if(isAddress(baseAddress)){const scan=make("a","","BscScan ↗");scan.href="https://bscscan.com/token/"+baseAddress;scan.target="_blank";scan.rel="noopener noreferrer";actions.append(scan);}
