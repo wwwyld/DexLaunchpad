@@ -17,7 +17,7 @@ test("Discover page contains every control used by its client script", () => {
 });
 
 test("Discover feed is scoped to BNB Chain and uses GeckoTerminal's documented API", () => {
-  assert.match(js, /api\.geckoterminal\.com\/api\/v2\/networks\/bsc\/new_pools/);
+  assert.match(js, /const API = "https:\/\/api\.geckoterminal\.com\/api\/v2"/);\n  assert.match(js, /\/networks\/bsc\/new_pools\?include=/);
   assert.match(js, /include=base_token,quote_token,dex/);
   assert.doesNotMatch(js, /api\.dexscreener\.com/);
 });
