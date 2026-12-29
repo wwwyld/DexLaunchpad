@@ -35,4 +35,5 @@ API Key 只保存在 GitHub Actions Secret，不得写入源码、`config.js`、
 - 每次构建都从仓库源码和 Foundry build-info 重新生成 Standard JSON，避免手工拼接编译设置。
 - 构造参数随每次部署变化，不能提前写死在仓库的公共编译文件中。
 - GitHub Actions 的验证工作流会使用仓库中同一份编译输入，API Key 从 Secret 读取。
+- 验证成功后，工作流会把部署地址、交易哈希、构造参数、验证状态和运行记录自动提交到独立的 `deployment-records` 分支，路径为 `verification/deployments/56/<合约地址小写>.json`，不污染 `main` 分支。
 - 当前流程已准备好 GitHub 端验证能力；要实现“发币后完全自动提交”，还需要一个安全的、经过授权的触发端。纯静态 GitHub Pages 无法安全地直接触发私有 GitHub Actions。
