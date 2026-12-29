@@ -37,7 +37,7 @@ if (settings.optimizer?.enabled !== true || settings.optimizer?.runs !== 200 || 
 
 // Foundry build-info may place filesystem-only options at the input root or
 // under settings. They are CLI options, not valid Solidity Standard JSON keys.
-const unsupportedKeys = new Set(["allowPaths", "basePath", "includePaths"]);
+const unsupportedKeys = new Set(["allowPaths", "basePath", "includePaths", "version"]);
 function stripFoundryOnlyKeys(value) {
   if (Array.isArray(value)) {
     for (const item of value) stripFoundryOnlyKeys(item);
@@ -84,4 +84,4 @@ await writeFile(path.join(outputDir, "manifest.json"), JSON.stringify({
   evmVersion: "cancun",
   sourceFile: "contracts/LaunchToken.sol"
 }, null, 2) + "\n");
-console.log("Exported exact LaunchToken Standard JSON compiler input; recursively removed Foundry-only path keys.");
+console.log("Exported exact LaunchToken Standard JSON compiler input; removed Foundry-only and non-Standard-JSON version keys.");
