@@ -60,7 +60,7 @@
       const trades=make("div","metric"); trades.append(make("b","",pair ? String((pair.txns?.h24?.buys||0)+(pair.txns?.h24?.sells||0)) : "—"),make("small","",text("24h 买卖笔数","24h buys + sells"))); card.append(trades);
       const actions=make("div","token-actions");
       const scan=make("a","",text("BscScan ↗","BscScan ↗")); scan.href="https://bscscan.com/token/"+row.tokenAddress; scan.target="_blank"; scan.rel="noopener noreferrer"; actions.append(scan);
-      if (pair?.url) { const dex=make("a","","DEX Screener ↗"); dex.href=pair.url; dex.target="_blank"; dex.rel="noopener noreferrer"; actions.append(dex); }
+      if (pair?.url && /^https:\/\//i.test(pair.url)) { const dex=make("a","","DEX Screener ↗"); dex.href=pair.url; dex.target="_blank"; dex.rel="noopener noreferrer"; actions.append(dex); }
       const copy=make("button","",text("复制地址","Copy address")); copy.type="button"; copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(row.tokenAddress);copy.textContent=text("已复制","Copied");}catch{copy.textContent=short(row.tokenAddress);}}); actions.append(copy);
       card.append(actions); root.append(card);
     });
