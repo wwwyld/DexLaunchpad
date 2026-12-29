@@ -37,7 +37,13 @@ test("SEO sitemap and robots file point to the deployed GitHub Pages site", () =
   }
 });
 
-test("all local assets referenced by Discover exist", () => {
+
+test("external explorer links and clipboard action require valid EVM addresses", () => {
+  assert.match(js, /const isAddress = \(value\) => \/\^0x\[a-fA-F0-9\]\{40\}\$\//);
+  assert.match(js, /if\(isAddress\(baseAddress\)\)/);
+  assert.match(js, /if\(isAddress\(poolAddress\)\)/);
+});
+\ntest("all local assets referenced by Discover exist", () => {
   for (const path of ["./discover.css", "./config.js", "./analytics.js", "./discover.js"]) {
     assert.ok(existsSync(new URL(path, import.meta.url)), "missing local asset: " + path);
   }
