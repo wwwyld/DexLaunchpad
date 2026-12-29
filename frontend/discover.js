@@ -68,7 +68,7 @@
     });
   }
   async function load(){
-    if(Date.now()-state.lastFetch<6000)return;
+    if(Date.now()-state.lastFetch<60000){status(text("数据一分钟内已刷新，请稍后再试。","Data was refreshed within the last minute. Please try again shortly."));return;}
     state.lastFetch=Date.now();
     $("refresh").disabled=true;status(text("正在读取 GeckoTerminal BNB Chain 新池子…","Loading new BNB Chain pools from GeckoTerminal…"));
     try{
