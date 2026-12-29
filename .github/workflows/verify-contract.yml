@@ -1,0 +1,96 @@
+name: Verify deployed LaunchToken on BscScan
+
+on:
+  workflow_dispatch:
+    inputs:
+      contract_address:
+        description: "Deployed BNB Chain contract address"
+        required: true
+        type: string
+      tx_hash:
+        description: "Deployment transaction hash (audit record)"
+        required: true
+        type: string
+      constructor_arguments:
+        description: "ABI-encoded constructor arguments without 0x (optional)"
+        required: false
+        type: string
+  repository_dispatch:
+    types: [launch-token-deployed]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deployment data
+        id: data
+        env:
+          INPUT_ADDRESS: ${{ github.event.inputs.contract_address || github.event.client_payload.contract_address }}
+          INPUT_TX: ${{ github.event.inputs.tx_hash || github.event.client_payload.tx_hash }}
+          INPUT_ARGS: ${{ github.event.inputs.constructor_arguments || github.event.client_payload.constructor_arguments }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { getAddress, isHexString } from 'ethers';
+          import { appendFileSync } from 'node:fs';
+          const address = getAddress(process.env.INPUT_ADDRESS || '');
+          const tx = process.env.INPUT_TX || '';
+          const args = process.env.INPUT_ARGS || '';
+          if (!/^0x[0-9a-fA-F]{64}$/.test(tx)) throw new Error('Invalid deployment transaction hash');
+          if (args && !/^(?:[0-9a-fA-F]{2})+$/.test(args)) throw new Error('Constructor arguments must be hex without 0x');
+          appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\n tx_hash=${tx}\n constructor_arguments=${args}\n`);
+          NODE
+      - name: Submit exact Standard JSON source to BscScan
+        id: submit
+        env:
+          BSCSCAN_API_KEY: ${{ secrets.BSCSCAN_API_KEY }}
+          CONTRACT_ADDRESS: ${{ steps.data.outputs.address }}
+          CONSTRUCTOR_ARGUMENTS: ${{ steps.data.outputs.constructor_arguments }}
+        run: |
+          test -n "$BSCSCAN_API_KEY" || { echo "Missing repository secret BSCSCAN_API_KEY"; exit 1; }
+          test -s frontend/verification/LaunchToken.standard-input.json || { echo "Missing generated Standard JSON compiler input"; exit 1; }
+          source_json="$(cat frontend/verification/LaunchToken.standard-input.json)"
+          response="$(curl --fail-with-body -sS -X POST "https://api.etherscan.io/v2/api" \
+            --data-urlencode "chainid=56" \
+            --data-urlencode "module=contract" \
+            --data-urlencode "action=verifysourcecode" \
+            --data-urlencode "apikey=$BSCSCAN_API_KEY" \
+            --data-urlencode "contractaddress=$CONTRACT_ADDRESS" \
+            --data-urlencode "sourceCode=$source_json" \
+            --data-urlencode "codeformat=solidity-standard-json-input" \
+            --data-urlencode "contractname=contracts/LaunchToken.sol:LaunchToken" \
+            --data-urlencode "compilerversion=v0.8.26+commit.8a97fa7a" \
+            --data-urlencode "constructorArguments=$CONSTRUCTOR_ARGUMENTS" \
+            --data-urlencode "licenseType=3")"
+          echo "$response"
+          guid="$(echo "$response" | jq -r '.result // empty')"
+          if [ -z "$guid" ] || [ "$guid" = "null" ]; then
+            echo "BscScan did not return a verification GUID"
+            exit 1
+          fi
+          echo "guid=$guid" >> "$GITHUB_OUTPUT"
+      - name: Wait for BscScan verification result
+        env:
+          BSCSCAN_API_KEY: ${{ secrets.BSCSCAN_API_KEY }}
+          GUID: ${{ steps.submit.outputs.guid }}
+        run: |
+          for attempt in $(seq 1 24); do
+            response="$(curl --fail-with-body -sS -G "https://api.etherscan.io/v2/api" \
+              --data-urlencode "chainid=56" \
+              --data-urlencode "module=contract" \
+              --data-urlencode "action=checkverifystatus" \
+              --data-urlencode "guid=$GUID" \
+              --data-urlencode "apikey=$BSCSCAN_API_KEY")"
+            echo "$response"
+            result="$(echo "$response" | jq -r '.result // empty')"
+            case "$result" in
+              "Pass - Verified") exit 0 ;;
+              "Pending in queue"|"Similar Match Found"|"") sleep 5 ;;
+              *) echo "BscScan verification failed: $result"; exit 1 ;;
+            esac
+          done
+          echo "Verification is still pending; check the GUID in BscScan later."
+          exit 1
