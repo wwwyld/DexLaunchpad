@@ -121,10 +121,7 @@ jobs:
           test -n "$BSCSCAN_API_KEY" || { echo "Missing repository secret BSCSCAN_API_KEY"; exit 1; }
           test -s frontend/verification/LaunchToken.standard-input.json || { echo "Missing generated Standard JSON compiler input"; exit 1; }
           source_json="$(cat frontend/verification/LaunchToken.standard-input.json)"
-          response="$(curl --fail-with-body -sS -X POST "https://api.etherscan.io/v2/api" \
-            --data-urlencode "chainid=56" \
-            --data-urlencode "module=contract" \
-            --data-urlencode "action=verifysourcecode" \
+          response="$(curl --fail-with-body -sS -X POST "https://api.etherscan.io/v2/api?chainid=56&module=contract&action=verifysourcecode" \
             --data-urlencode "apikey=$BSCSCAN_API_KEY" \
             --data-urlencode "contractaddress=$CONTRACT_ADDRESS" \
             --data-urlencode "sourceCode=$source_json" \
@@ -134,9 +131,11 @@ jobs:
             --data-urlencode "constructorArguments=$CONSTRUCTOR_ARGUMENTS" \
             --data-urlencode "licenseType=3")"
           echo "$response"
+          api_status="$(echo "$response" | jq -r '.status // empty')"
+          api_message="$(echo "$response" | jq -r '.message // empty')"
           guid="$(echo "$response" | jq -r '.result // empty')"
-          if [ -z "$guid" ] || [ "$guid" = "null" ]; then
-            echo "BscScan did not return a verification GUID"
+          if [ "$api_status" != "1" ] || [ -z "$guid" ] || [ "$guid" = "null" ]; then
+            echo "BscScan rejected the verification submission: status=$api_status message=$api_message result=$guid"
             exit 1
           fi
           echo "guid=$guid" >> "$GITHUB_OUTPUT"
