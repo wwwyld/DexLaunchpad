@@ -1,0 +1,51 @@
+import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+
+const buildInfoDir = path.resolve("out/build-info");
+const outputDir = path.resolve("frontend/verification");
+const entries = await readdir(buildInfoDir).catch(() => []);
+const candidates = [];
+
+for (const entry of entries.filter(name => name.endsWith(".json"))) {
+  const fullPath = path.join(buildInfoDir, entry);
+  try {
+    const build = JSON.parse(await readFile(fullPath, "utf8"));
+    const input = build.input;
+    if (input?.language === "Solidity" && input.sources?.["contracts/LaunchToken.sol"]) {
+      candidates.push({ input, solcLongVersion: build.solcLongVersion, solcVersion: build.solcVersion });
+    }
+  } catch {
+    // Ignore unrelated or incomplete build-info files.
+  }
+}
+
+if (candidates.length === 0) {
+  throw new Error("No Foundry build-info containing contracts/LaunchToken.sol was found. Run forge build --build-info first.");
+}
+
+const selected = candidates.find(item => item.solcLongVersion === "0.8.26+commit.8a97fa7a") ?? candidates[0];
+const longVersion = selected.solcLongVersion || selected.solcVersion;
+if (longVersion !== "0.8.26+commit.8a97fa7a") {
+  throw new Error(`Unexpected solc version: ${longVersion}`);
+}
+const settings = selected.input.settings || {};
+if (settings.optimizer?.enabled !== true || settings.optimizer?.runs !== 200 || settings.evmVersion !== "cancun") {
+  throw new Error("LaunchToken compiler settings differ from the pinned production settings.");
+}
+
+await mkdir(outputDir, { recursive: true });
+await writeFile(path.join(outputDir, "LaunchToken.standard-input.json"), JSON.stringify(selected.input));
+await writeFile(path.join(outputDir, "manifest.json"), JSON.stringify({
+  schemaVersion: 1,
+  chainId: 56,
+  contractName: "contracts/LaunchToken.sol:LaunchToken",
+  compilerVersion: `v${longVersion}`,
+  licenseType: 3,
+  license: "MIT",
+  codeFormat: "solidity-standard-json-input",
+  optimizerEnabled: true,
+  optimizerRuns: 200,
+  evmVersion: "cancun",
+  sourceFile: "contracts/LaunchToken.sol"
+}, null, 2) + "\n");
+console.log("Exported exact LaunchToken Standard JSON compiler input and verification manifest.");
