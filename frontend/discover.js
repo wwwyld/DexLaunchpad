@@ -1,7 +1,7 @@
 (() => {
   const API = "https://api.geckoterminal.com/api/v2";
   const $ = (id) => document.getElementById(id);
-  const state = { pools: [], tokens: new Map(), lang: "zh" };
+  const state = { pools: [], tokens: new Map(), lang: "zh", lastFetch: 0 };
   const text = (zh,en) => state.lang === "zh" ? zh : en;
   const fmt = (value) => {
     const n=Number(value);
@@ -30,7 +30,7 @@
       const a=pool.attributes||{};
       const baseId=pool.relationships?.base_token?.data?.id;
       const quoteId=pool.relationships?.quote_token?.data?.id;
-      return {pool,index,a,base:state.tokens.get(baseId),quote:state.tokens.get(quoteId)};
+      return {pool,index,a,baseId,quoteId,base:state.tokens.get(baseId),quote:state.tokens.get(quoteId)};
     });
     rows=rows.filter(row=>{
       const values=[row.a.name,row.base?.attributes?.name,row.base?.attributes?.symbol,row.base?.attributes?.address,row.quote?.attributes?.name,row.quote?.attributes?.symbol,row.quote?.attributes?.address];
