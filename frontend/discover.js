@@ -51,8 +51,8 @@
       info.append(make("b","",name));
       const created=row.a.pool_created_at?new Date(row.a.pool_created_at).toLocaleString(state.lang==="zh"?"zh-CN":"en-US"):"—";
       info.append(make("small","",text("创建时间：","Created: ")+created));
-      const baseAddress=row.base?.attributes?.address||"";
-      const quoteAddress=row.quote?.attributes?.address||"";
+      const baseAddress=row.base?.attributes?.address||(row.baseId?.startsWith("bsc_")?row.baseId.slice(4):"");
+      const quoteAddress=row.quote?.attributes?.address||(row.quoteId?.startsWith("bsc_")?row.quoteId.slice(4):"");
       info.append(make("div","token-address",short(baseAddress)+" / "+short(quoteAddress)));
       main.append(info);card.append(main);
       const liq=make("div","metric");liq.append(make("b","",fmt(row.a.reserve_in_usd)),make("small","",text("池子储备","Pool reserve")));card.append(liq);
@@ -68,6 +68,8 @@
     });
   }
   async function load(){
+    if(Date.now()-state.lastFetch<6000)return;
+    state.lastFetch=Date.now();
     $("refresh").disabled=true;status(text("正在读取 GeckoTerminal BNB Chain 新池子…","Loading new BNB Chain pools from GeckoTerminal…"));
     try{
       const response=await fetch(API+"/networks/bsc/new_pools?include=base_token,quote_token,dex",{headers:{accept:"application/json;version=20230203"}});
