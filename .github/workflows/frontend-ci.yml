@@ -6,7 +6,11 @@ on:
     branches: [main]
     paths:
       - "frontend/**"
-      - ".github/workflows/frontend-ci.yml"
+      - "contracts/**"
+      - "scripts/**"
+      - "foundry.toml"
+      - "remappings.txt"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
