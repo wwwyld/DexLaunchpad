@@ -24,6 +24,7 @@ function shortAddress(address) {
   return address ? address.slice(0, 6) + "..." + address.slice(-4) : "";
 }
 let walletOptions = [];
+const listenedWallets = new WeakSet();
 function discoverWallets() {
   const candidates = [];
   const add = (provider) => {
@@ -63,12 +64,24 @@ function discoverWallets() {
   return walletOptions;
 }
 function getWallet() {
-  if (!walletOptions.length) discoverWallets();
   const select = $("wallet-provider");
+  const previousProvider = walletOptions[
+    select && !select.hidden ? Number(select.value) : 0
+  ]?.provider;
+  discoverWallets();
+  const retainedIndex = walletOptions.findIndex((item) => item.provider === previousProvider);
+  if (retainedIndex >= 0 && select && !select.hidden) {
+    select.value = String(retainedIndex);
+  }
   const index = select && !select.hidden ? Number(select.value) : 0;
   const selected = walletOptions[index]?.provider;
   if (!selected?.request) {
     throw new Error("未检测到可用 EVM 钱包，请从 OKX 或兼容钱包 DApp 浏览器打开");
+  }
+  if (!listenedWallets.has(selected)) {
+    selected.on?.("accountsChanged", () => location.reload());
+    selected.on?.("chainChanged", () => location.reload());
+    listenedWallets.add(selected);
   }
   return selected;
 }
@@ -311,7 +324,3 @@ $("wallet-provider").addEventListener("change", () => {
   status("钱包选择已更改，请重新连接并确认当前账户。", "pending");
 });
 $("wallet-provider").addEventListener("click", (event) => event.stopPropagation());
-for (const item of walletOptions) {
-  item.provider.on?.("accountsChanged", () => location.reload());
-  item.provider.on?.("chainChanged", () => location.reload());
-}
