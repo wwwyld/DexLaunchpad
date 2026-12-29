@@ -7,7 +7,8 @@ on:
       - "contracts/**"
       - "remappings.txt"
       - "foundry.toml"
-      - ".github/workflows/pages.yml"
+      - "scripts/**"
+      - ".github/workflows/**"
   push:
     branches: [main]
     paths:
@@ -44,7 +45,8 @@ jobs:
       - name: Compile direct-deployment token artifact
         run: |
           forge install OpenZeppelin/openzeppelin-contracts@v5.2.0 --no-commit
-          forge build contracts/LaunchToken.sol
+          forge build --build-info contracts/LaunchToken.sol
+          node scripts/export-verification-input.mjs
           artifact="$(find out -type f -name 'LaunchToken.json' -print -quit)"
           test -n "$artifact"
           cp "$artifact" frontend/LaunchToken.json
@@ -56,6 +58,8 @@ jobs:
           test -f frontend/create-liquidity.html
           test -f frontend/manage-v2-liquidity.html
           test -s frontend/LaunchToken.json
+          test -s frontend/verification/LaunchToken.standard-input.json
+          test -s frontend/verification/manifest.json
           node --check frontend/config.js
           node --check frontend/theme.js
           node --check frontend/home.js
