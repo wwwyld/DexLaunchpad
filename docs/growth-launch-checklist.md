@@ -2,14 +2,14 @@
 
 ## Scope
 - Preserve token creation, liquidity, and LP management flows.
-- Add a public BNB Chain token-profile discovery page.
+- Add a public BNB Chain new-pool discovery page.
 - Improve crawlability and social previews.
 - Add privacy-friendly analytics only after the owner creates a GoatCounter site.
 
 ## Important data semantics
-- The Discover page reads DEX Screener's public latest token profiles and filters `chainId === "bsc"`.
-- These are third-party profiles, not a complete list of newly deployed tokens and not necessarily DexLaunchpad launches.
-- Pair metrics are public third-party API data and may be missing or delayed.
+- The Discover page reads GeckoTerminal's public `GET /networks/bsc/new_pools` endpoint, including base/quote token metadata and public pool metrics.
+- These are third-party new liquidity pools, not a complete list of token deployments and not necessarily DexLaunchpad launches.
+- Pool metrics are public third-party API data and may be missing or delayed. The public API is beta and rate-limited; the page fetches only on load or manual refresh.
 - No project is labeled audited, safe, verified, or trending by DexLaunchpad based only on this feed.
 - No fake volume, wallets, likes, rankings, or trading activity are generated.
 
