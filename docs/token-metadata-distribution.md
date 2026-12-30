@@ -21,7 +21,7 @@ Publish creator-supplied BNB Smart Chain token metadata in a standard, public To
 The public list source is `frontend/tokenlist.json` and, after deployment, will be available at `https://wwwyld.github.io/DexLaunchpad/tokenlist.json`. It follows the common Token Lists envelope:
 
 - `name`, `timestamp`, `version`, `tokens`
-- Each token has `chainId: 56`, checksum `address`, `name`, `symbol`, `decimals`, and an absolute HTTPS `logoURI`.
+- Each token has `chainId: 56`, 20-byte hexadecimal `address` (checksum casing is recommended), `name`, `symbol`, `decimals`, and an absolute HTTPS `logoURI`.
 - Optional `extensions` contains creator-provided website, description, X, and Telegram links.
 - Contract address is the unique identity. Never identify a token by symbol alone.
 - Do not add an entry until the deployment receipt and contract fields have been checked and the creator has proven control of the creator wallet.
