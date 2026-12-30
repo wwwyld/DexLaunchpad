@@ -6,7 +6,7 @@ assert.equal(typeof list.name, "string");
 assert.ok(list.name.trim().length > 0);
 assert.match(
   list.timestamp,
-  /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$/,
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\\.\d{3})?Z$/,
   "timestamp must be an ISO-8601 UTC timestamp"
 );
 assert.ok(Number.isFinite(Date.parse(list.timestamp)), "timestamp must be a valid date");
