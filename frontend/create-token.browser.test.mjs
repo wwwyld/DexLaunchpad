@@ -102,7 +102,14 @@ try {
   assert.match(profileHref, /\\/token\\//);
   assert.match(profileHref, /address=0x1234/);
   assert.match(profileHref, /#data=/);
-  console.log("Direct token deployment browser test passed: no Factory, no fee, chain values verified.");
+  const profilePage = await browser.newPage();
+  await profilePage.goto(profileHref);
+  await profilePage.waitForSelector(".token-header");
+  assert.equal(await profilePage.locator("h1").textContent(), "Test Token");
+  assert.equal(await profilePage.locator(".description").textContent(), "A transparent community project.");
+  assert.equal(await profilePage.locator(".social-links a").count(), 1);
+  await profilePage.close();
+  console.log("Direct token deployment and public profile browser tests passed.");
   await page.close();
 } finally {
   await browser.close();
