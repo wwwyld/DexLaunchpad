@@ -8,7 +8,7 @@ Publish creator-supplied BNB Smart Chain token metadata in a standard, public To
 
 | Platform | Publicly documented path | What DexLaunchpad can automate | Limitation |
 | --- | --- | --- | --- |
-| MetaMask | Enhanced token detection aggregates community token lists and supports BNB Smart Chain. | Publish a valid list and request/earn inclusion among the lists MetaMask aggregates. | MetaMask does not promise to consume any particular new list; users may need manual import or address search. |
+| MetaMask | Enhanced token detection aggregates community token lists and supports BNB Smart Chain. | Publish a valid public list and make it available to applications that choose to consume it; MetaMask controls which community lists it aggregates. | MetaMask does not promise to consume any particular new list; users may need manual import or address search. |
 | Trust Wallet | Community-maintained `trustwallet/assets` repository; each asset has off-chain logo/info. | Generate a correctly structured contribution and validate its files. | Brand-new tokens are not accepted; project quality and non-minimal circulation are required. |
 | PancakeSwap | Its documentation says token icons are sourced from Trust Wallet Assets; default-list additions are not application-based. | Prepare Trust Wallet contribution. | A DexLaunchpad Token List alone does not force PancakeSwap to show an icon or enter its default list. |
 | DEX Screener | Pools are indexed after liquidity and at least one transaction. Token info is sourced from external token lists; Enhanced Token Info is paid. | Publish metadata in a list that DEX Screener may use as an external source; verify result. | No public guarantee that it consumes this list. Paid Enhanced Token Info is out of zero-budget scope. |
@@ -18,7 +18,7 @@ Publish creator-supplied BNB Smart Chain token metadata in a standard, public To
 
 ## Data model
 
-The public list lives at `/tokenlist.json` and follows the common Token Lists envelope:
+The public list source is `frontend/tokenlist.json` and, after deployment, will be available at `https://wwwyld.github.io/DexLaunchpad/tokenlist.json`. It follows the common Token Lists envelope:
 
 - `name`, `timestamp`, `version`, `tokens`
 - Each token has `chainId: 56`, checksum `address`, `name`, `symbol`, `decimals`, and an absolute HTTPS `logoURI`.
