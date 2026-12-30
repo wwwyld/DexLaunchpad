@@ -134,3 +134,14 @@ footer a{color:#9bb5a5;font-weight:800}
 
 .wallet-select{width:auto;min-width:132px;height:38px;font-size:11px;padding:0 9px}.wallet-select[hidden]{display:none}
 @media(max-width:640px){.wallet-select{width:100%}}
+
+/* Public token profile metadata fields. */
+textarea{width:100%;min-height:104px;resize:vertical;border:1px solid #2b4035;border-radius:7px;background:#091510;color:var(--text);padding:12px;font:inherit;font-size:12px;outline:none}
+textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(141,224,173,.1)}
+.full-field,.metadata-heading,.metadata-hint{grid-column:1/-1}
+.metadata-heading{display:flex;align-items:baseline;gap:12px;padding-top:14px;border-top:1px solid var(--line);color:var(--text);font-size:12px}
+.metadata-heading span,.metadata-hint{color:var(--muted);font-size:10px;font-weight:400}
+.metadata-hint{margin:0;line-height:1.7}
+.result-copy{display:inline-flex;align-items:center;min-height:32px;margin:8px 8px 0 0;padding:0 10px;background:#14271e;color:var(--green);border:1px solid rgba(141,224,173,.25);font-size:10px}
+:root[data-theme="light"] textarea{background:#fff;color:#17271e;border-color:#cbdccf}
+:root[data-theme="light"] .result-copy{background:#eaf4ed;color:#187b48;border-color:#c4dfcc}
