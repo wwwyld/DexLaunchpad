@@ -4,14 +4,14 @@ import { validateTokenList } from "./validate-tokenlist.mjs";
 
 const validToken = {
   chainId: 56,
-  address: "0x1111111111111111111111111111111111111111",
+  address: "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   name: "Example Token",
   symbol: "EXT",
   decimals: 18,
   logoURI: "https://cdn.example.com/token.png"
 };
 
-function validList(tokens = [validToken]) {
+function validList(tokens = [{ ...validToken }]) {
   return {
     name: "DexLaunchpad BNB Chain Token List",
     timestamp: "2026-12-31T00:00:00Z",
