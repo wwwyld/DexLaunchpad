@@ -41,7 +41,7 @@ test("rejects malformed contract addresses", () => {
 });
 
 test("rejects duplicate contract addresses case-insensitively", () => {
-  const duplicate = { ...validToken, address: validToken.address.toUpperCase().replace("0X", "0x") };
+  const duplicate = { ...validToken, address: validToken.address.toLowerCase() };
   assert.throws(() => validateTokenList(validList([validToken, duplicate])), /duplicate token address/);
 });
 
