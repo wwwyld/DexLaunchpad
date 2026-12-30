@@ -100,8 +100,8 @@ try {
   assert.match(await page.locator("#result").textContent(), /平台服务费：0/);
   const profileHref = await page.locator("#result a").filter({ hasText: "打开项目资料页" }).getAttribute("href");
   assert.ok(profileHref.includes("/token/"));
-  assert.ok(profileHref.includes("/token/"));
-  assert.ok(profileHref.includes("/token/"));
+  assert.ok(profileHref.includes("address=0x1234"));
+  assert.ok(profileHref.includes("#data="));
   const profilePage = await browser.newPage();
   await profilePage.goto(profileHref);
   await profilePage.waitForSelector(".token-header");
