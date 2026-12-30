@@ -137,7 +137,48 @@ function validateForm() {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
     throw new Error("小数位数必须为 0–18");
   }
-  return { name, symbol, supply: BigInt(rawSupply), decimals };
+  const readHttpsUrl = (id, label) => {
+    const raw = $(id).value.trim();
+    if (!raw) return "";
+    let parsed;
+    try { parsed = new URL(raw); } catch { throw new Error(label + "地址格式不正确"); }
+    if (parsed.protocol !== "https:") throw new Error(label + "必须使用 HTTPS 地址");
+    return parsed.href;
+  };
+  const description = $("token-description").value.trim();
+  if (description.length > 1200) throw new Error("项目介绍不能超过 1200 个字符");
+  const metadata = {
+    logo: readHttpsUrl("token-logo", "Logo"),
+    description,
+    website: readHttpsUrl("token-website", "官网"),
+    x: readHttpsUrl("token-x", "X"),
+    telegram: readHttpsUrl("token-telegram", "Telegram")
+  };
+  return { name, symbol, supply: BigInt(rawSupply), decimals, metadata };
+}
+function encodeBase64Url(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+function buildProfileUrl(tokenAddress, values) {
+  const payload = {
+    version: 1,
+    chainId: 56,
+    address: tokenAddress,
+    name: values.name,
+    symbol: values.symbol,
+    supply: values.supply.toString(),
+    decimals: values.decimals,
+    creator: account,
+    createdAt: new Date().toISOString(),
+    ...values.metadata
+  };
+  const url = new URL("./token/", window.location.href);
+  url.searchParams.set("address", tokenAddress);
+  url.hash = "data=" + encodeBase64Url(JSON.stringify(payload));
+  return url.href;
 }
 async function connectWallet() {
   if (deploymentCompleted) {
@@ -266,7 +307,24 @@ async function createToken(event) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = "查看代币合约 ↗";
-    result.append(heading, addressLine, txLine, feeLine, argsLine, link, verifyLink);
+    const profileLink = document.createElement("a");
+    profileLink.href = buildProfileUrl(tokenAddress, values);
+    profileLink.target = "_blank";
+    profileLink.rel = "noopener noreferrer";
+    profileLink.textContent = "打开项目资料页 ↗";
+    const copyProfile = document.createElement("button");
+    copyProfile.type = "button";
+    copyProfile.className = "result-copy";
+    copyProfile.textContent = "复制项目页面链接";
+    copyProfile.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(profileLink.href);
+        copyProfile.textContent = "已复制链接";
+      } catch {
+        copyProfile.textContent = "请长按上方链接复制";
+      }
+    });
+    result.append(heading, addressLine, txLine, feeLine, argsLine, link, verifyLink, profileLink, copyProfile);
     result.hidden = false;
     status("创建成功！固定供应量已全部铸造至你的钱包。", "success");
   } catch (error) {
