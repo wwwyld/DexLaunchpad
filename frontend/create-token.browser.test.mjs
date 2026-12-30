@@ -91,11 +91,25 @@ try {
   await page.locator("#token-symbol").fill("TEST");
   await page.locator("#token-supply").fill("2400000");
   await page.locator("#token-decimals").selectOption("18");
+  await page.locator("#token-description").fill("A transparent community project.");
+  await page.locator("#token-website").fill("https://example.org");
+
   await page.locator("#create-form").evaluate(form => form.requestSubmit());
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("创建成功"));
   assert.equal(await page.locator("#result").isVisible(), true);
   assert.match(await page.locator("#result").textContent(), /平台服务费：0/);
-  console.log("Direct token deployment browser test passed: no Factory, no fee, chain values verified.");
+  const profileHref = await page.locator("#result a").filter({ hasText: "打开项目资料页" }).getAttribute("href");
+  assert.ok(profileHref.includes("/token/"));
+  assert.ok(profileHref.includes("address=0x1234"));
+  assert.ok(profileHref.includes("#data="));
+  const profilePage = await browser.newPage();
+  await profilePage.goto(profileHref);
+  await profilePage.waitForSelector(".token-header");
+  assert.equal(await profilePage.locator("h1").textContent(), "Test Token");
+  assert.equal(await profilePage.locator(".description").textContent(), "A transparent community project.");
+  assert.equal(await profilePage.locator(".social-links a").count(), 1);
+  await profilePage.close();
+  console.log("Direct token deployment and public profile browser tests passed.");
   await page.close();
 } finally {
   await browser.close();

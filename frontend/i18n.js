@@ -1,7 +1,7 @@
 (() => {
   const KEY = "dexlaunchpad-language";
   const dict = {
-    "发现项目":"Discover","浏览 BNB Chain 新交易池、流动性与 24 小时交易数据。先研究，再决定。":"Explore new BNB Chain pools, liquidity and 24-hour trading data. Research before deciding.","发现 BNB Chain 项目":"Discover BNB Chain tokens","浏览公开代币资料、流动性与 24 小时交易数据。先研究，再决定。":"Browse public token profiles, liquidity and 24-hour market data. Research before deciding.","打开发现页 ↗":"Open Discover ↗",
+    "项目资料":"Project Profile","部署后生成可分享的项目页面":"A shareable project page is generated after deployment","Logo 图片地址（HTTPS）":"Logo image URL (HTTPS)","项目介绍":"Project Description","官网（HTTPS）":"Website (HTTPS)","X（HTTPS）":"X (HTTPS)","Telegram（HTTPS）":"Telegram (HTTPS)","介绍项目用途、社区和计划；请勿填写未经证实的承诺。":"Describe the project, community, and plans. Do not make unverified claims.","资料会打包进分享链接，不会写入代币合约。建议使用长期可访问的 Logo 图片链接。":"Profile details are embedded in the share link, not written to the token contract. Use a durable public logo URL.",    "发现项目":"Discover","浏览 BNB Chain 新交易池、流动性与 24 小时交易数据。先研究，再决定。":"Explore new BNB Chain pools, liquidity and 24-hour trading data. Research before deciding.","发现 BNB Chain 项目":"Discover BNB Chain tokens","浏览公开代币资料、流动性与 24 小时交易数据。先研究，再决定。":"Browse public token profiles, liquidity and 24-hour market data. Research before deciding.","打开发现页 ↗":"Open Discover ↗",
     "首页":"Home","项目启动":"Launch","启动":"Launch","流动性":"Liquidity","管理 V2 LP":"Manage V2 LP","帮助中心":"Help","主题":"Theme",
     "为 BNB Chain 创作者打造的代币启动工具":"Token launch tools built for BNB Chain creators",
     "探索平台功能":"Explore the platform","一键发币":"Create Token","添加流动性":"Add Liquidity","创建流动性":"Create Liquidity","项目运营":"Project Growth",

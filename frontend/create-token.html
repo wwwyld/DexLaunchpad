@@ -34,6 +34,21 @@
           <label>发行总量<input id="token-supply" inputmode="numeric" type="text" pattern="[0-9]+" value="2400000" required></label>
           <label>小数位数<select id="token-decimals"><option selected>18</option><option>9</option><option>6</option><option>0</option></select></label>
         </div>
+        <div class="metadata-heading"><strong>项目资料</strong><span>部署后生成可分享的项目页面</span></div>
+        <label class="full-field">Logo 图片地址（HTTPS）
+          <input id="token-logo" type="url" maxlength="500" placeholder="https://.../logo.png">
+        </label>
+        <label class="full-field">项目介绍
+          <textarea id="token-description" maxlength="1200" rows="4" placeholder="介绍项目用途、社区和计划；请勿填写未经证实的承诺。"></textarea>
+        </label>
+        <div class="field-row">
+          <label>官网（HTTPS）<input id="token-website" type="url" maxlength="300" placeholder="https://example.com"></label>
+          <label>X（HTTPS）<input id="token-x" type="url" maxlength="300" placeholder="https://x.com/yourname"></label>
+        </div>
+        <label class="full-field">Telegram（HTTPS）
+          <input id="token-telegram" type="url" maxlength="300" placeholder="https://t.me/yourgroup">
+        </label>
+        <p class="metadata-hint">资料会打包进分享链接，不会写入代币合约。建议使用长期可访问的 Logo 图片链接。</p>
         <div class="fee-row"><span>平台服务费</span><strong id="creation-fee">0</strong></div>
         <div class="fee-row"><span>网络 Gas</span><strong>按钱包实时估算，使用 BNB 支付</strong></div>
         <button class="primary" id="create-button" type="submit" disabled>连接钱包后创建</button>
