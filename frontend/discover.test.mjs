@@ -56,3 +56,11 @@ test("analytics remains opt-in and existing free token creation config is retain
   assert.match(config, /goatCounterUrl:\s*""/);
   assert.match(html, /href="\.\/create-token\.html"/);
 });
+
+test("discovered token trade links use PancakeSwap BSC deep links and validated token addresses", () => {
+  assert.match(js, /const WBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"/);
+  assert.match(js, /const tradeToken=isAddress\(baseAddress\).*isAddress\(quoteAddress\)/);
+  assert.match(js, /new URLSearchParams\(\{chain:"bsc",inputCurrency:"BNB",outputCurrency:tradeToken\}\)/);
+  assert.match(js, /https:\/\/pancakeswap\.finance\/swap\?/);
+  assert.match(js, /discover-pancakeswap-trade/);
+});
