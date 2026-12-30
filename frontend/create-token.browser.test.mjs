@@ -91,10 +91,17 @@ try {
   await page.locator("#token-symbol").fill("TEST");
   await page.locator("#token-supply").fill("2400000");
   await page.locator("#token-decimals").selectOption("18");
+  await page.locator("#token-description").fill("A transparent community project.");
+  await page.locator("#token-website").fill("https://example.org");
+
   await page.locator("#create-form").evaluate(form => form.requestSubmit());
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("创建成功"));
   assert.equal(await page.locator("#result").isVisible(), true);
   assert.match(await page.locator("#result").textContent(), /平台服务费：0/);
+  const profileHref = await page.locator("#result a").filter({ hasText: "打开项目资料页" }).getAttribute("href");
+  assert.match(profileHref, /\\/token\\//);
+  assert.match(profileHref, /address=0x1234/);
+  assert.match(profileHref, /#data=/);
   console.log("Direct token deployment browser test passed: no Factory, no fee, chain values verified.");
   await page.close();
 } finally {
