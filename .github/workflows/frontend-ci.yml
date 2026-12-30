@@ -67,6 +67,10 @@ jobs:
           node --input-type=module --check < frontend/create-liquidity.js
           node --input-type=module --check < frontend/manage-liquidity.js
           node --input-type=module --check < frontend/manage-v2-liquidity.js
+      - name: Validate public token list
+        run: |
+          node scripts/validate-tokenlist.mjs
+          node --test scripts/validate-tokenlist.test.mjs
       - name: Run Discover regression tests
         run: node --test frontend/discover.test.mjs
       - name: Run direct-deployment browser test
